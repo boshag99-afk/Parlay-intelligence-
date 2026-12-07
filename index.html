@@ -217,7 +217,7 @@ footer.rg{font-size:13px;color:var(--mut);border-top:1px solid var(--line);margi
     <label class="chk"><input type="checkbox" id="k-rumor"> Let reported (unverified) signals move the model</label>
     <label>Theme<select id="k-theme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
   </div>
-  <p class="mut small">Free keys: <a href="https://sportsgameodds.com/pricing" target="_blank" rel="noopener">sportsgameodds.com</a> (2,500 games a month, props included, 10-minute updates) and <a href="https://the-odds-api.com/#get-access" target="_blank" rel="noopener">the-odds-api.com</a> (500 credits a month). One NFL refresh uses about 16 SportsGameOdds games and 3–6 Odds API credits, so the free plans cover about 4 refreshes a day. Keys stay in this browser only.</p>
+  <p class="mut small">Free keys: <a href="https://sportsgameodds.com/pricing" target="_blank" rel="noopener">sportsgameodds.com</a> (2,500 games a month, props included, 10-minute updates) and <a href="https://the-odds-api.com/#get-access" target="_blank" rel="noopener">the-odds-api.com</a> (500 credits a month). One NFL refresh uses about 16 SportsGameOdds games and 3–6 Odds API credits, so the free plans cover about 3–5 refreshes a day. Only Refresh, auto-refresh and the first load of a sport use requests; filters, tiers, book changes, screens and reopening the app reuse the saved odds. Auto-refresh only runs while the app is open on screen, and even hourly can use up the free month in a few long sessions. Keys stay in this browser only.</p>
   <p class="small" id="usage"></p>
   <div class="row"><button class="pri" id="k-live">Save and load live odds</button><button id="k-sample">Use sample data</button></div>
   <h3 style="margin-top:22px">Responsible gaming</h3>
@@ -278,7 +278,8 @@ const SHARP={pinnacle:3,circasports:2,lowvig:1.5,betonlineag:1.2};
 const ALIAS={williamhill_us:"caesars",espn_bet:"espnbet",fanatics_sportsbook:"fanatics",hardrock:"hardrockbet",hard_rock_bet:"hardrockbet",bet_mgm:"betmgm",draft_kings:"draftkings",fan_duel:"fanduel"};
 const bookKey=k=>{k=String(k||"").toLowerCase();return ALIAS[k]||k};
 const bookName=k=>BOOKS[k]?.[0]||String(k).replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
-const bookURL=k=>BOOKS[k]?.[1]||"";
+const LEAGUE_PATH={draftkings:{americanfootball_nfl:"/leagues/football/nfl",basketball_nba:"/leagues/basketball/nba",americanfootball_ncaaf:"/leagues/football/ncaaf",basketball_ncaab:"/leagues/basketball/ncaab"},fanduel:{americanfootball_nfl:"/navigation/nfl",basketball_nba:"/navigation/nba",americanfootball_ncaaf:"/navigation/ncaaf",basketball_ncaab:"/navigation/ncaab"}};
+const bookURL=k=>BOOKS[k]?.[1]?BOOKS[k][1]+(LEAGUE_PATH[k]?.[S.sport]||""):"";
 const DK_STATES=["Arizona","Colorado","Connecticut","District of Columbia","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Missouri","New Hampshire","New Jersey","New York","North Carolina","Ohio","Pennsylvania","Tennessee","Vermont","Virginia","West Virginia","Wyoming"];
 const TIERS={safe:{name:"Safe",legs:[3,4],hit:[.15,.30],pay:"about +300 to +900"},balanced:{name:"Balanced",legs:[5,7],hit:[.04,.15],pay:"about +900 to +3000"},aggressive:{name:"Aggressive",legs:[8,11],hit:[.005,.04],pay:"about +3000 to +20000"},lottery:{name:"Lottery",legs:[12,16],hit:[0,.005],pay:"+20000 and up"},custom:{name:"Custom",legs:[3,16],hit:[0,1],pay:"you choose"}};
 const tierFor=n=>n<=4?"safe":n<=7?"balanced":n<=11?"aggressive":"lottery";
@@ -587,9 +588,23 @@ async function loadOA(key){
   const left=h.get("x-requests-remaining");if(left)addUsage("oa",+left);
   return fromOddsAPI(j);
 }
-async function loadLive(){
+/* ---- cache: the odds APIs are only called by Refresh, a sport with no saved odds, or auto-refresh ----
+   Filters, tiers, book changes, screens and reopening the app all reuse the last download. */
+const cacheKey=()=>"cache_"+S.sport;
+function saveCache(){try{localStorage.setItem("pi_"+cacheKey(),JSON.stringify({t:S.updated,events:S.events,signals:S.signals,form:S.form}))}catch(e){try{localStorage.removeItem("pi_"+cacheKey())}catch(_){}}}
+function loadCache(){const c=store.get(cacheKey());if(!c||!c.events?.length)return false;
+  S.events=c.events;S.signals=c.signals||[];S.form=c.form||{};S.mode="live";S.updated=c.t;compute();
+  const mins=Math.round((Date.now()-new Date(c.t))/6e4);
+  status(`Showing odds saved ${mins<1?"just now":ago(c.t)} (${fmtTime(c.t)}). Filters and book changes use these for free; tap Refresh when you want new prices.`,mins<60);
+  render();return true}
+const MIN_GAP=10; // minutes; SportsGameOdds' free data only updates every 10 minutes
+let forceArm=0;
+async function loadLive(force){
   const sk=store.get("sgoKey",""),ok=store.get("key","");
   if(!sk&&!ok){openSettings("Add a free odds key, or use sample data.");return}
+  const lastT=store.get(cacheKey())?.t;const gap=lastT?(Date.now()-new Date(lastT))/6e4:1e9;
+  if(!force&&S.mode==="live"&&gap<MIN_GAP&&Date.now()-forceArm>8000){forceArm=Date.now();toast(`These odds are ${Math.round(gap)} min old and the free feed only updates every ${MIN_GAP} min. Tap Refresh again within a few seconds to spend a request anyway.`);return}
+  forceArm=0;
   status("Loading odds…");
   const errs=[];let evs=[];
   const [a,b]=await Promise.allSettled([sk?loadSGO(sk):Promise.resolve([]),ok?loadOA(ok):Promise.resolve([])]);
@@ -598,7 +613,7 @@ async function loadLive(){
   S.events=evs;S.mode="live";S.signals=[];S.form={};
   status("Loading injuries, news and standings…");
   const lg=sp().web;await Promise.allSettled([loadInjuries(lg),loadNews(lg,evs),loadStandings()]);
-  S.updated=new Date().toISOString();compute();recordSnapshots();compute();checkAlerts();
+  S.updated=new Date().toISOString();compute();recordSnapshots();compute();checkAlerts();saveCache();
   const u=usage();
   status(`Updated ${new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}. ${S.games.length} games at ${bookName(S.book)}, ${S.legs.filter(l=>l.market==="prop").length} props, ${S.books.length} books compared.${sk?` SportsGameOdds: ${u.sgo} of 2,500 games used this month.`:""}${u.oa!=null&&ok?` Odds API: ${u.oa} credits left.`:""}${errs.length?" "+errs.join(". ")+".":""}`,!errs.length);
   render();
@@ -826,10 +841,23 @@ function render(){
   ({home:renderHome,builder:renderBuilder,props:renderProps,radar:renderRadar,intel:renderIntel,alerts:renderAlerts,bets:renderBets})[UI.screen]();
 }
 
+/* ---- bet slip helpers ---- */
+function slipLine(l){
+  if(l.market==="prop")return l.yn?`${l.player} ${l.side==="Yes"?"":"NOT "}${statName(l.stat)}`:`${l.player} ${l.side} ${l.point} ${statName(l.stat)}`;
+  if(l.market==="totals")return`${l.side} ${l.point} total points`;
+  if(l.market==="spreads")return`${l.team} ${l.point>0?"+":""}${l.point} spread`;
+  return`${l.team} moneyline`;
+}
+const searchTerm=l=>l.market==="prop"?l.player:l.market==="totals"?l.home:l.team;
+function copyText(t,msg){
+  const fallback=()=>{const a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity="0";document.body.append(a);a.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}a.remove();toast(ok?msg:"Couldn't copy. Press and hold the text to copy it.")};
+  if(navigator.clipboard?.writeText)navigator.clipboard.writeText(t).then(()=>toast(msg),fallback);else fallback();
+}
+
 /* ---- parlay detail ---- */
 let CUR=null;
 function openDetail(p){
-  if(!p)return;CUR=p;$("dTitle").textContent=`${p.legs.length}-leg parlay · ${dec2am(p.D)} at ${bookName(p.book)}`;
+  if(!p)return;CUR=p;$("dTitle").textContent=`${p.legs.length}-leg parlay · ${p.sgp&&p.corr>1?"≈":""}${dec2am(p.D)} at ${bookName(p.book)}`;
   const ins=p.legs.map(l=>{if(l.market==="prop")return playerSignals(l.player).slice(0,2);const list=[...teamImpact(l.team||l.home).list,...(l.opp?teamImpact(l.opp).list:l.market==="totals"?teamImpact(l.away).list:[])].filter(s=>s.impact);return list.slice(0,3)});
   const url=bookURL(p.book);
   $("dBody").innerHTML=`<div class="kpis"><div><span>True hit chance</span><b>${pct(p.P)}</b><small class="mut">${oneIn(p.P)}</small></div><div><span>Payout</span><b>${dec2am(p.D)}</b><small class="mut">$10 returns $${(p.D*10).toFixed(2)}</small></div><div><span>Expected value</span><b class="${p.ev>=0?"pos":"neg"}">${sgnPct(p.ev)}</b><small class="mut">per $1, long run</small></div><div><span>Confidence</span><b>${p.conf}/100</b></div></div>
@@ -840,10 +868,17 @@ function openDetail(p){
   ${p.legs.map(l=>`<tr><td><b>${esc(l.label)}</b><div class="tiny mut">${esc(l.matchup)} · ${fmtTime(l.time)}</div></td><td class="r">${amStr(l.price)}</td><td class="r">${pct(l.fair)}</td><td class="r">${pct(l.model)}</td><td class="r ${l.edge>=0?"pos":"neg"}">${sgnPct(l.edge)}</td><td class="r ${l.ev>=0?"pos":"neg"}">${sgnPct(l.ev)}</td><td class="r">${l.conf}</td><td>${l.best&&l.best.price>l.price?`${amStr(l.best.price)} ${esc(bookName(l.best.book))}`:"–"}</td><td>${spark(l,70,20)}</td></tr>`).join("")}</tbody></table></div>
   <h3 style="margin-top:16px">Why each leg</h3>
   ${p.legs.map((l,i)=>`<div class="leg"><div><b>${esc(l.label)}</b></div><div><button class="sm" data-swap="${esc(l.id)}">Swap leg</button></div><div class="why">${esc(l.why)}${ins[i].length?`<br>${ins[i].map(s=>`<span class="${s.impact<0?"neg":"pos"}">${esc(String(s.team).split(" ").pop())}: ${esc(s.player||s.cat)} ${s.impact>0?"+":""}${s.impact}${s.verified?"":" (reported)"}</span>`).join(" · ")}`:""}</div></div>`).join("")}
-  <div class="row" style="margin-top:16px">${url?`<a href="${esc(url)}" target="_blank" rel="noopener" style="background:var(--acc);color:#111;padding:11px 16px;border-radius:10px;text-decoration:none;font-weight:600">Open ${esc(bookName(p.book))}</a>`:""}<button id="d-copy">Copy legs</button><label class="field" style="flex-direction:row;display:flex;align-items:center;gap:6px">Stake $<input id="d-stake" type="number" min="0" step="1" value="5" style="width:90px"></label><button id="d-save">Save to My Bets</button></div>
-  <p class="tiny mut">Sportsbooks have no public bet-slip links, so the button opens ${esc(bookName(p.book))}; add these legs there. Prices can change before you place the bet.</p>
+  <div class="card" style="margin-top:16px;border-color:var(--acc)">
+   <div class="row between"><h3>Bet slip for ${esc(bookName(p.book))}</h3>${url?`<a href="${esc(url)}" target="_blank" rel="noopener" style="background:var(--acc);color:#111;padding:10px 14px;border-radius:10px;text-decoration:none;font-weight:600">Open ${esc(bookName(p.book))} ${esc(sp().name)}</a>`:""}</div>
+   <p class="small mut" style="margin:6px 0 10px">Sportsbooks don't accept pasted slips, so add the legs one at a time: tap <b>Copy name</b>, paste it into ${esc(bookName(p.book))}'s search, and tap the matching line. Check that each price still matches.</p>
+   ${p.legs.map((l,i)=>`<div class="leg"><div><b>${i+1}. ${esc(slipLine(l))}</b><div class="tiny mut">${esc(l.matchup)} · ${fmtTime(l.time)}</div></div><div class="row" style="flex-wrap:nowrap"><span class="odds">${amStr(l.price)}</span><button class="sm" data-copyname="${esc(searchTerm(l))}">Copy name</button></div></div>`).join("")}
+   <div class="row" style="margin-top:10px"><button class="pri" id="d-copy">Copy whole slip</button>${navigator.share?`<button id="d-share">Share slip</button>`:""}<span class="mut small">${p.legs.length} legs · ${p.sgp&&p.corr>1?"≈":""}${dec2am(p.D)}</span></div>
+  </div>
+  <div class="row" style="margin-top:12px"><label class="field" style="flex-direction:row;display:flex;align-items:center;gap:6px">Stake $<input id="d-stake" type="number" min="0" step="1" value="5" style="width:90px"></label><button id="d-save">Save to My Bets</button></div>
   <div id="d-confirm" class="banner warn hide"></div>`;
-  $("d-copy").onclick=()=>{navigator.clipboard?.writeText(p.legs.map(l=>`${l.label} (${amStr(l.price)}) — ${l.matchup}`).join("\n")).then(()=>toast("Legs copied"),()=>toast("Couldn't copy"))};
+  const slipText=()=>`Parlay for ${bookName(p.book)} · ${p.legs.length} legs · ${p.sgp&&p.corr>1?"about ":""}${dec2am(p.D)}\n`+p.legs.map((l,i)=>`${i+1}. ${slipLine(l)} (${amStr(l.price)}) | ${l.matchup}`).join("\n")+`\nHit chance ${pct(p.P)} (${oneIn(p.P)})`;
+  $("d-copy").onclick=()=>copyText(slipText(),"Slip copied");
+  if($("d-share"))$("d-share").onclick=()=>navigator.share({title:"Parlay",text:slipText()}).catch(()=>{});
   $("d-save").onclick=()=>{const stake=+$("d-stake").value||0;const bud=+store.get("budget",0);
     const save=()=>{const B=store.get("bets",[]);B.unshift({id:Date.now().toString(36),t:Date.now(),stake,P:p.P,D:p.D,ev:p.ev,book:p.book,result:"pending",legs:p.legs.map(l=>({id:l.id,label:l.label,price:l.price,ev:l.ev}))});store.set("bets",B);toast("Saved to My Bets");$("d-confirm").classList.add("hide")};
     if(bud&&weekStake()+stake>bud){const c=$("d-confirm");c.innerHTML=`This stake puts you over your $${bud} weekly budget ($${weekStake().toFixed(2)} so far). <button class="sm" id="d-over">Save anyway</button> <button class="sm" id="d-cancel">Cancel</button>`;c.classList.remove("hide");$("d-over").onclick=save;$("d-cancel").onclick=()=>c.classList.add("hide");return}
@@ -861,7 +896,7 @@ function swapLeg(id){
 /* ================= wiring ================= */
 $("sport").innerHTML=SPORTS.map(s=>`<option value="${s.key}">${s.name}</option>`).join("");$("sport").value=S.sport;
 fillBookSelect();
-$("sport").onchange=()=>{S.sport=$("sport").value;store.set("sport",S.sport);if(store.get("sgoKey")||store.get("key"))loadLive();else{S.legs=[];S.events=[];S.signals=[];S.mode=null;status(S.sport==="americanfootball_nfl"?"Pick sample data or add a free odds key.":"Sample data covers the NFL only. Add a free odds key in Settings for this sport.");render()}};
+$("sport").onchange=()=>{S.sport=$("sport").value;store.set("sport",S.sport);if(store.get("sgoKey")||store.get("key")){loadCache()||loadLive(true)}else{S.legs=[];S.events=[];S.signals=[];S.mode=null;status(S.sport==="americanfootball_nfl"?"Pick sample data or add a free odds key.":"Sample data covers the NFL only. Add a free odds key in Settings for this sport.");render()}};
 $("book").onchange=()=>{S.book=$("book").value;store.set("book",S.book);if(S.events.length){compute();render();toast(`Building parlays for ${bookName(S.book)}`)}};
 $("refresh").onclick=()=>S.mode==="sample"&&!store.get("sgoKey")&&!store.get("key")?loadSample():loadLive();
 $("tiers").innerHTML=Object.entries(TIERS).map(([k,t])=>`<button data-t="${k}">${t.name}</button>`).join("");
@@ -886,6 +921,7 @@ document.querySelector("nav.tabs").onclick=e=>{const b=e.target.closest("button"
 document.addEventListener("click",e=>{
   const t=e.target;
   const tk=t.closest(".ticket");if(tk&&!t.closest("button")){openDetail(PCACHE.get(tk.dataset.pid));return}
+  const cn=t.closest("[data-copyname]");if(cn){copyText(cn.dataset.copyname,`Copied "${cn.dataset.copyname}"`);return}
   const sw=t.closest("[data-swap]");if(sw){swapLeg(sw.dataset.swap);return}
   const tr=t.closest("[data-tier]");if(tr){UI.tier=tr.dataset.tier;UI.legs=TIERS[UI.tier].legs[0];go("builder");return}
   const g=t.closest("[data-go]");if(g){go(g.dataset.go);return}
@@ -907,9 +943,9 @@ const saveSettings=()=>{store.set("key",$("k-key").value.trim());store.set("sgoK
   const cd=+$("k-cool").value;if(cd&&!coolActive()){store.set("coolUntil",Date.now()+cd*864e5);toast(`Cool-off on for ${cd} day${cd>1?"s":""}`)}
   document.documentElement.dataset.theme=store.get("theme","dark");setAuto();if(S.events.length){compute();render()}};
 for(const id of ["k-pin","k-auto","k-rumor","k-theme","k-budget","k-session","k-cool","k-key","k-sgo"])$(id).addEventListener("change",saveSettings);
-$("k-live").onclick=()=>{saveSettings();$("settings").close();loadLive()};
+$("k-live").onclick=()=>{saveSettings();$("settings").close();loadLive(true)};
 $("k-sample").onclick=()=>{$("settings").close();loadSample()};
-let autoT=null;function setAuto(){clearInterval(autoT);const s=+store.get("auto",0);if(s&&(store.get("key")||store.get("sgoKey")))autoT=setInterval(()=>{if(!document.hidden)loadLive()},s*1000)}
+let autoT=null;function setAuto(){clearInterval(autoT);const s=+store.get("auto",0);if(s&&(store.get("key")||store.get("sgoKey")))autoT=setInterval(()=>{if(!document.hidden)loadLive(true)},s*1000)}
 document.documentElement.dataset.theme=store.get("theme","dark");
 
 /* age and location gate */
@@ -921,7 +957,7 @@ $("g-ok").onclick=()=>{const age=$("g-age").checked,st=$("g-state").value;
   if(!st){$("g-msg").textContent="Choose the state you're in.";return}
   if(st==="Another state"){$("g-msg").textContent="Online sports betting isn't legal where you are, so picks are unavailable. If you're travelling, come back when you're in a legal state.";return}
   store.set("gate",{ok:true,state:st,t:Date.now()});$("gate").close();start()};
-function start(){setAuto();const h=location.hash.slice(1);go(NAV.some(n=>n[0]===h)?h:"home");if(store.get("sgoKey")||store.get("key"))loadLive();}
+function start(){setAuto();const h=location.hash.slice(1);go(NAV.some(n=>n[0]===h)?h:"home");if(store.get("sgoKey")||store.get("key")){loadCache()||loadLive(true)}}
 gate();
 }
 </script>
