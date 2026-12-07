@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0b1110">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Parlay Intelligence</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="Parlays"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/*
+Parlay Intelligence, Phase 1 build.
+VOICE: a numerate sports-desk analyst. Plain verdicts, true odds in plain words, no hype.
+COLOUR: color carries meaning only. Green = value, amber = caution, red = risk or injury. Scoreboard yellow is the one accent for actions.
+LAYOUT: mobile-first, dark by default. Bottom tab bar on phones, side rail on wide screens.
+*/
+:root{color-scheme:dark;--bg:#0b1110;--card:#141c1a;--card2:#1b2522;--ink:#e8efec;--mut:#93a5a0;--line:#26332f;--acc:#f5c518;--pos:#4ade80;--neg:#f87171;--warn:#fbbf24;--info:#93c5fd;--r:14px}
+:root[data-theme=light]{color-scheme:light;--bg:#f3f6f4;--card:#fff;--card2:#eef3f0;--ink:#0f1a16;--mut:#566963;--line:#d5dfdb;--pos:#0b7a3e;--neg:#b42318;--warn:#8a5a00;--info:#1d4ed8}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;letter-spacing:.2px}
+h1{font-size:26px;margin:0;font-weight:800}h2{font-size:24px;margin:0 0 10px}h3{font-size:19px;margin:0}
+a{color:var(--info)}
+button,input,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);padding:8px 12px;background:var(--card2);color:var(--ink)}
+button{cursor:pointer}
+button.pri{background:var(--acc);color:#111;border:0;font-weight:600}
+button.sm{min-height:36px;padding:4px 10px;font-size:14px}
+input[type=checkbox],input[type=radio]{min-height:auto;width:20px;height:20px;accent-color:var(--acc)}
+input[type=range]{padding:0;accent-color:var(--acc);border:0;background:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.app{display:grid;grid-template-columns:minmax(0,1fr);min-height:100dvh}
+header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header.top .grow{flex:1}
+.badge{font-size:12px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.badge.sample{border-color:var(--warn);color:var(--warn)}.badge.live{border-color:var(--pos);color:var(--pos)}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;display:grid;grid-template-columns:repeat(7,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{border:0;border-radius:0;background:none;color:var(--mut);font-size:11px;display:grid;justify-items:center;gap:2px;padding:6px 2px;min-height:56px}
+nav.tabs button svg{width:22px;height:22px}
+nav.tabs button[aria-current=page]{color:var(--acc)}
+main{padding:16px 16px 96px;max-width:1180px;width:100%;margin:0 auto}
+@media(min-width:900px){.app{grid-template-columns:200px minmax(0,1fr);grid-template-rows:auto 1fr}header.top{grid-column:1/-1;grid-row:1}nav.tabs{position:sticky;top:65px;grid-row:2;grid-column:1;height:calc(100dvh - 65px);grid-template-columns:1fr;align-content:start;border-top:0;border-right:1px solid var(--line);padding-top:12px}nav.tabs button{grid-template-columns:28px 1fr;justify-items:start;font-size:16px;padding:10px 18px}main{grid-row:2;grid-column:2;padding-bottom:40px}}
+.screen{display:none}.screen.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+.mut{color:var(--mut)}.small{font-size:14px}.tiny{font-size:12px}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.warn{color:var(--warn)}
+.big{font-family:"Barlow Condensed",system-ui,sans-serif;font-weight:800;font-size:34px;line-height:1}
+.kpis{display:flex;flex-wrap:wrap;gap:18px;margin:10px 0}
+.kpis>div{display:grid}.kpis span{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px}.kpis b{font-family:"Barlow Condensed",system-ui,sans-serif;font-size:24px}
+.ticket{border-left:5px solid var(--acc);cursor:pointer}
+.ticket:hover{border-color:var(--acc);background:var(--card2)}
+.leg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.leg:last-child{border-bottom:0}
+.leg .why{grid-column:1/-1;font-size:13px;color:var(--mut)}
+.odds{font-family:"Barlow Condensed",system-ui,sans-serif;font-size:20px;white-space:nowrap;text-align:right}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);margin:2px 4px 2px 0;white-space:nowrap}
+.pill.v{border-color:var(--pos);color:var(--pos)}.pill.c{border-color:var(--warn);color:var(--warn)}.pill.r{border-color:var(--neg);color:var(--neg)}.pill.i{border-color:var(--info);color:var(--info)}
+.seg{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.seg button{flex:none;border-radius:99px}
+.seg button[aria-pressed=true]{background:var(--acc);color:#111;border-color:var(--acc);font-weight:600}
+.meter{height:8px;background:var(--line);border-radius:6px;overflow:hidden}.meter i{display:block;height:100%}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px;font-weight:600}
+td.r,th.r{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+@media(max-width:640px){.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+details.drawer{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:0 14px;margin:12px 0}
+details.drawer summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;padding-bottom:14px}
+.fgrid label,.field{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.chk{display:flex!important;align-items:center;gap:8px;color:var(--ink)!important;min-height:44px}
+.banner{border-radius:var(--r);padding:12px 14px;margin-bottom:14px;border:1px solid var(--line);background:var(--card)}
+.banner.warn{border-color:var(--warn)}.banner.bad{border-color:var(--neg)}
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);padding:0;width:min(760px,96vw);max-height:92dvh}
+dialog::backdrop{background:rgb(0 0 0/.6)}
+dialog .dh{position:sticky;top:0;background:var(--card);padding:14px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;z-index:1}
+dialog .db{padding:16px}
+.spark{display:inline-block;vertical-align:middle}
+.empty{padding:28px;text-align:center;color:var(--mut)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:80px;background:var(--card2);border:1px solid var(--acc);border-radius:12px;padding:10px 16px;z-index:20;max-width:92vw}
+footer.rg{font-size:13px;color:var(--mut);border-top:1px solid var(--line);margin-top:28px;padding-top:14px}
+.hide{display:none!important}
+.feed li{list-style:none;padding:10px 0;border-bottom:1px solid var(--line)}
+.feed{padding:0;margin:0}
+.imp{font-family:"Barlow Condensed",system-ui,sans-serif;font-size:22px;min-width:44px;text-align:center}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0]?.cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<body>
+<div class="app">
+<header class="top">
+  <h1>Parlay Intelligence</h1>
+  <span class="badge" id="modeBadge">No data</span>
+  <span class="grow"></span>
+  <select id="sport" aria-label="Sport"></select>
+  <label class="small mut" style="display:flex;align-items:center;gap:6px">Book<select id="book" aria-label="Sportsbook to build parlays for"></select></label>
+  <button class="pri" id="refresh">Refresh</button>
+  <button id="openSettings" aria-label="Settings">Settings</button>
+</header>
+<nav class="tabs" aria-label="Screens"></nav>
+<main>
+  <div id="statusBar" class="banner hide"></div>
+  <div id="rgBanner" class="banner warn hide"></div>
+
+  <section class="screen" id="s-home"></section>
+
+  <section class="screen" id="s-builder">
+    <div class="row between"><h2>Parlay Builder</h2><span class="mut small" id="poolNote"></span></div>
+    <div class="seg" id="tiers" role="group" aria-label="Risk tier"></div>
+    <div class="card" style="margin-top:12px">
+      <div class="row between"><label for="legCount"><b>Legs: <span id="legCountOut">3</span></b></label><span class="mut small" id="tierNote"></span></div>
+      <input type="range" id="legCount" min="3" max="16" value="3" style="width:100%">
+    </div>
+    <details class="drawer" id="filterDrawer"><summary>Filters <span class="mut small" style="margin-left:8px" id="filterSummary"></span></summary>
+      <div class="fgrid">
+        <label>Game window<select id="f-window"><option value="all">All upcoming</option><option value="24">Next 24 hours</option><option value="48">Next 48 hours</option><option value="168">Next 7 days</option><option value="live">Live now</option></select></label>
+        <label>Min leg odds<select id="f-minodds"><option value="-10000">Any</option><option value="-300">-300</option><option value="-200">-200</option><option value="-150">-150</option><option value="100">+100</option></select></label>
+        <label>Max leg odds<select id="f-maxodds"><option value="100000">Any</option><option value="300">+300</option><option value="200">+200</option><option value="150">+150</option><option value="100">+100</option></select></label>
+        <label>Min hit chance per leg<select id="f-minp"><option value="0.15">15%</option><option value="0.3">30%</option><option value="0.4">40%</option><option value="0.5">50%</option><option value="0.6">60%</option></select></label>
+        <label>Min parlay hit chance<select id="f-minpp"><option value="0">Any</option><option value="0.01">1%</option><option value="0.05">5%</option><option value="0.1">10%</option><option value="0.2">20%</option></select></label>
+        <label>Prop type<select id="f-stat"><option value="">All props</option></select></label>
+        <label>Exclude teams or players (comma separated)<input id="f-exclude" placeholder="e.g. Jets, Dolphins"></label>
+        <label class="chk"><input type="checkbox" id="f-h2h" checked> Moneyline</label>
+        <label class="chk"><input type="checkbox" id="f-spreads" checked> Spread</label>
+        <label class="chk"><input type="checkbox" id="f-totals" checked> Total</label>
+        <label class="chk"><input type="checkbox" id="f-props" checked> Player props</label>
+        <label class="chk"><input type="checkbox" id="f-sgp"> Allow same-game legs</label>
+        <label class="chk"><input type="checkbox" id="f-dogs"> Underdog legs only</label>
+        <label class="chk"><input type="checkbox" id="f-upsets"> Include at least one upset pick</label>
+        <label class="chk"><input type="checkbox" id="f-avoid" checked> Skip teams or players with a key injury</label>
+        <label class="chk"><input type="checkbox" id="f-posev"> Positive-edge legs only</label>
+      </div>
+      <div class="row" style="padding-bottom:14px"><input id="presetName" placeholder="Preset name, e.g. Sunday NFL Balanced"><button class="sm" id="savePreset">Save preset</button><select id="presets" aria-label="Load preset"><option value="">Load a preset…</option></select></div>
+    </details>
+    <div class="grid g2" id="parlayList"></div>
+  </section>
+
+  <section class="screen" id="s-props">
+    <div class="row between"><h2>Player Props</h2><span class="mut small" id="propNote"></span></div>
+    <div class="row" style="margin-bottom:10px">
+      <input id="p-q" placeholder="Search player or team" style="flex:1 1 200px">
+      <select id="p-stat" aria-label="Prop type"><option value="">All props</option></select>
+      <select id="p-sort" aria-label="Sort"><option value="ev">Best value first</option><option value="p">Most likely first</option><option value="edge">Biggest edge first</option></select>
+    </div>
+    <p class="mut small">Every prop your book offers, priced against the other books' no-vig consensus. "Best elsewhere" shows where the same line pays more.</p>
+    <div class="card scroll"><table class="stack" id="propTable"></table></div>
+  </section>
+
+  <section class="screen" id="s-radar">
+    <h2>Underdog Radar</h2>
+    <p class="mut small">Every moneyline underdog, ranked by upset score: how much more likely the model thinks the upset is than your book's price implies, adjusted for injuries, form and line movement. 50 means fairly priced.</p>
+    <div class="grid g2" id="radarList"></div>
+    <h2 style="margin-top:24px">Who's hot</h2>
+    <div class="card scroll"><table class="stack" id="formTable"></table></div>
+  </section>
+
+  <section class="screen" id="s-intel">
+    <h2>Intel Feed</h2>
+    <div class="row" style="margin-bottom:10px">
+      <input id="i-team" placeholder="Filter team or player" style="flex:1 1 200px">
+      <select id="i-impact" aria-label="Impact level"><option value="0">Any impact</option><option value="1">±1 or more</option><option value="2">±2 or more</option></select>
+      <select id="i-ver" aria-label="Verified or reported"><option value="all">Verified and reported</option><option value="v">Verified only</option><option value="r">Reported / rumor only</option></select>
+      <select id="i-cat" aria-label="Category"><option value="">All categories</option></select>
+    </div>
+    <p class="mut small">Impact runs from −3 (big hit to the team) to +3. Verified signals move the model; reported ones are shown but do not, unless you change that in Settings.</p>
+    <ul class="feed" id="feed"></ul>
+  </section>
+
+  <section class="screen" id="s-alerts">
+    <h2>Alerts</h2>
+    <div class="grid g2">
+      <div class="card">
+        <h3>What to watch</h3>
+        <div class="fgrid" style="margin-top:10px">
+          <label class="chk"><input type="checkbox" id="a-upset"> Upset score crosses</label>
+          <label>Threshold<input type="number" id="a-upsetT" min="50" max="100" value="70"></label>
+          <label class="chk"><input type="checkbox" id="a-inj"> Injury or lineup news on my watchlist</label>
+          <label>Watchlist teams or players<input id="a-watch" placeholder="e.g. Bills, Lions"></label>
+          <label class="chk"><input type="checkbox" id="a-move"> Big line move</label>
+          <label>Spread points within an hour<input type="number" id="a-moveT" step="0.5" min="0.5" value="1.5"></label>
+          <label class="chk"><input type="checkbox" id="a-leg"> A leg in my saved parlays changes status</label>
+          <label class="chk"><input type="checkbox" id="a-live"> Live underdog turns into value</label>
+        </div>
+        <div class="row"><button id="a-notify">Allow notifications</button><span class="mut small" id="notifyState"></span></div>
+        <p class="mut small">Alerts are checked each time odds refresh. Turn on auto-refresh in Settings to have them checked while the app stays open.</p>
+      </div>
+      <div class="card"><div class="row between"><h3>Recent alerts</h3><button class="sm" id="clearAlerts">Clear</button></div><ul class="feed" id="alertLog"></ul></div>
+    </div>
+  </section>
+
+  <section class="screen" id="s-bets">
+    <h2>My Bets</h2>
+    <div class="card" id="betStats"></div>
+    <div class="grid g2" id="betList" style="margin-top:14px"></div>
+  </section>
+
+  <footer class="rg">
+    <b>Bet responsibly.</b> This is analysis, not a guarantee. Parlays carry a much higher house edge than single bets and lose far more often than they win. The app never places bets; it links you to your sportsbook, where you build and place your own. You must be 21+ and in a state where online sports betting is legal. Free, confidential help: call or text <a href="tel:18004264537">1-800-GAMBLER</a> (1-800-426-4537) or visit <a href="https://www.ncpgambling.org/">ncpgambling.org</a>.
+  </footer>
+</main>
+</div>
+
+<dialog id="detail"><div class="dh"><h3 class="grow" id="dTitle" style="flex:1">Parlay</h3><button class="sm" data-close>Close</button></div><div class="db" id="dBody"></div></dialog>
+
+<dialog id="settings"><div class="dh"><h3 style="flex:1">Settings</h3><button class="sm" data-close>Close</button></div><div class="db">
+  <h3>Odds sources (both free)</h3>
+  <div class="fgrid" style="margin-top:8px">
+    <label>SportsGameOdds key (game lines + player props)<input id="k-sgo" type="password" autocomplete="off" placeholder="Paste your key"></label>
+    <label>The Odds API key (extra books + Pinnacle, optional)<input id="k-key" type="password" autocomplete="off" placeholder="Paste your key"></label>
+    <label class="chk"><input type="checkbox" id="k-pin" checked> Include Pinnacle from The Odds API (6 credits a refresh instead of 3)</label>
+    <label>Auto-refresh<select id="k-auto"><option value="0">Off (refresh by hand)</option><option value="900">Every 15 min</option><option value="1800">Every 30 min</option><option value="3600">Every hour</option></select></label>
+    <label class="chk"><input type="checkbox" id="k-rumor"> Let reported (unverified) signals move the model</label>
+    <label>Theme<select id="k-theme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+  </div>
+  <p class="mut small">Free keys: <a href="https://sportsgameodds.com/pricing" target="_blank" rel="noopener">sportsgameodds.com</a> (2,500 games a month, props included, 10-minute updates) and <a href="https://the-odds-api.com/#get-access" target="_blank" rel="noopener">the-odds-api.com</a> (500 credits a month). One NFL refresh uses about 16 SportsGameOdds games and 3–6 Odds API credits, so the free plans cover about 4 refreshes a day. Keys stay in this browser only.</p>
+  <p class="small" id="usage"></p>
+  <div class="row"><button class="pri" id="k-live">Save and load live odds</button><button id="k-sample">Use sample data</button></div>
+  <h3 style="margin-top:22px">Responsible gaming</h3>
+  <div class="fgrid" style="margin-top:8px">
+    <label>Weekly betting budget ($)<input type="number" id="k-budget" min="0" step="5" placeholder="e.g. 50"></label>
+    <label>Session reminder<select id="k-session"><option value="0">Off</option><option value="30">Every 30 min</option><option value="60">Every 60 min</option><option value="90">Every 90 min</option></select></label>
+    <label>Cool-off (hides all picks)<select id="k-cool"><option value="0">Choose a length…</option><option value="1">24 hours</option><option value="7">7 days</option><option value="30">30 days</option></select></label>
+  </div>
+  <p class="mut small" id="coolState"></p>
+</div></dialog>
+
+<dialog id="gate"><div class="dh"><h3>Before you start</h3></div><div class="db">
+  <p>Parlay Intelligence is an analysis tool for adults where sports betting is legal. It does not place bets.</p>
+  <div class="fgrid">
+    <label class="chk"><input type="checkbox" id="g-age"> I am 21 or older</label>
+    <label>State I'm in now<select id="g-state"></select></label>
+  </div>
+  <p class="mut small" id="g-msg"></p>
+  <button class="pri" id="g-ok">Continue</button>
+</div></dialog>
+
+<script>
+"use strict";
+{
+/* ================= utilities ================= */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store={get(k,d=null){try{const v=localStorage.getItem("pi_"+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("pi_"+k,JSON.stringify(v))}catch(e){}}};
+const am2dec=a=>a>0?1+a/100:1+100/Math.abs(a);
+const dec2am=d=>d>=2?"+"+Math.round((d-1)*100):"-"+Math.round(100/(d-1));
+const p2am=p=>dec2am(1/p);
+const amStr=a=>(a>0?"+":"")+a;
+const pct=(x,d=1)=>(x*100).toFixed(x<.001?3:x<.01?2:d)+"%";
+const sgnPct=x=>(x>=0?"+":"−")+Math.abs(x*100).toFixed(1)+"%";
+const LOGIT=p=>Math.log(p/(1-p)),SIG=x=>1/(1+Math.exp(-x));
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const norm=t=>String(t||"").toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();
+const nick=t=>String(t||"").split(" ").pop();
+function oneIn(p){if(p<=0)return"never";const x=1/p;if(x<1.5)return"most of the time";const r=x<10?Math.round(x*2)/2:x<100?Math.round(x):x<1000?Math.round(x/10)*10:Math.round(x/100)*100;return`about 1 in ${r.toLocaleString()}`}
+function fmtTime(t){return new Date(t).toLocaleString([], {weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}
+function ago(t){const m=Math.round((Date.now()-new Date(t))/6e4);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":Math.round(m/1440)+" d ago"}
+function toast(msg){const d=document.createElement("div");d.className="toast";d.textContent=msg;document.body.append(d);setTimeout(()=>d.remove(),3500)}
+function hash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return(h>>>0)/4294967295}
+const month=()=>new Date().toISOString().slice(0,7);
+
+/* ================= config ================= */
+const SPORTS=[
+ {key:"americanfootball_nfl",sgo:"NFL",name:"NFL",espn:"football/nfl",web:"nfl"},
+ {key:"basketball_nba",sgo:"NBA",name:"NBA",espn:"basketball/nba",web:"nba"},
+ {key:"americanfootball_ncaaf",sgo:"NCAAF",name:"College football",espn:"football/college-football",web:"college-football"},
+ {key:"basketball_ncaab",sgo:"NCAAB",name:"College basketball",espn:"basketball/mens-college-basketball",web:"mens-college-basketball"}];
+const sp=()=>SPORTS.find(s=>s.key===S.sport)||SPORTS[0];
+// Sportsbooks: display name and where "Open in" goes. Unknown keys are shown with a tidied name.
+const BOOKS={draftkings:["DraftKings","https://sportsbook.draftkings.com"],fanduel:["FanDuel","https://sportsbook.fanduel.com"],betmgm:["BetMGM","https://sports.betmgm.com"],caesars:["Caesars","https://www.caesars.com/sportsbook-and-casino"],williamhill_us:["Caesars","https://www.caesars.com/sportsbook-and-casino"],espnbet:["ESPN BET","https://espnbet.com"],fanatics:["Fanatics","https://sportsbook.fanatics.com"],betrivers:["BetRivers","https://www.betrivers.com"],hardrockbet:["Hard Rock Bet","https://www.hardrock.bet"],bet365:["bet365","https://www.bet365.com"],ballybet:["Bally Bet","https://www.ballybet.com"],betparx:["betPARX","https://www.betparx.com"],fliff:["Fliff","https://www.getfliff.com"],pinnacle:["Pinnacle","https://www.pinnacle.com"],bovada:["Bovada",""],betonlineag:["BetOnline",""],mybookieag:["MyBookie",""],lowvig:["LowVig",""],betus:["BetUS",""]};
+const REF_ONLY=new Set(["pinnacle","bovada","betonlineag","mybookieag","lowvig","betus","betanysports","prizepicks","underdog","sleeper","pick6"]); // offshore or DFS: used for fair price only
+const DFS=new Set(["prizepicks","underdog","sleeper","pick6","betr_picks","dabble"]); // fixed-price pick'em apps: ignored entirely
+const SHARP={pinnacle:3,circasports:2,lowvig:1.5,betonlineag:1.2};
+const ALIAS={williamhill_us:"caesars",espn_bet:"espnbet",fanatics_sportsbook:"fanatics",hardrock:"hardrockbet",hard_rock_bet:"hardrockbet",bet_mgm:"betmgm",draft_kings:"draftkings",fan_duel:"fanduel"};
+const bookKey=k=>{k=String(k||"").toLowerCase();return ALIAS[k]||k};
+const bookName=k=>BOOKS[k]?.[0]||String(k).replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+const bookURL=k=>BOOKS[k]?.[1]||"";
+const DK_STATES=["Arizona","Colorado","Connecticut","District of Columbia","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Missouri","New Hampshire","New Jersey","New York","North Carolina","Ohio","Pennsylvania","Tennessee","Vermont","Virginia","West Virginia","Wyoming"];
+const TIERS={safe:{name:"Safe",legs:[3,4],hit:[.15,.30],pay:"about +300 to +900"},balanced:{name:"Balanced",legs:[5,7],hit:[.04,.15],pay:"about +900 to +3000"},aggressive:{name:"Aggressive",legs:[8,11],hit:[.005,.04],pay:"about +3000 to +20000"},lottery:{name:"Lottery",legs:[12,16],hit:[0,.005],pay:"+20000 and up"},custom:{name:"Custom",legs:[3,16],hit:[0,1],pay:"you choose"}};
+const tierFor=n=>n<=4?"safe":n<=7?"balanced":n<=11?"aggressive":"lottery";
+const K_SHIFT=0.07,PRICED_IN=0.5;
+// Prop stat names and groups. Keys are SportsGameOdds statIDs.
+const STAT={passing_yards:["Pass yds","Passing"],passing_touchdowns:["Pass TDs","Passing"],passing_completions:["Completions","Passing"],passing_attempts:["Pass attempts","Passing"],passing_interceptions:["Interceptions","Passing"],rushing_yards:["Rush yds","Rushing"],rushing_attempts:["Rush attempts","Rushing"],receiving_yards:["Rec yds","Receiving"],receiving_receptions:["Receptions","Receiving"],touchdowns:["TD scorer","Touchdowns"],firstTouchdown:["First TD","Touchdowns"],rushing_touchdowns:["Rush TDs","Touchdowns"],receiving_touchdowns:["Rec TDs","Touchdowns"],longestReception:["Longest rec","Receiving"],kicking_totalPoints:["Kicking pts","Kicking"],fieldGoals_made:["FGs made","Kicking"],defense_sacks:["Sacks","Defense"],defense_tackles:["Tackles","Defense"],points:["Points","Scoring"],rebounds:["Rebounds","Rebounds"],assists:["Assists","Assists"],threePointersMade:["3PM","Threes"],steals:["Steals","Defense"],blocks:["Blocks","Defense"],turnovers:["Turnovers","Other"],"points+rebounds+assists":["Pts+Reb+Ast","Combos"],"points+rebounds":["Pts+Reb","Combos"],"points+assists":["Pts+Ast","Combos"],"rebounds+assists":["Reb+Ast","Combos"],doubleDouble:["Double-double","Combos"]};
+const statName=s=>STAT[s]?.[0]||String(s).replace(/_/g," ").replace(/([a-z])([A-Z])/g,"$1 $2").replace(/^\w/,c=>c.toUpperCase());
+const statGroup=s=>STAT[s]?.[1]||"Other";
+const OFFENSE_STATS=/passing|rushing|receiving|touchdown|points|threePointers|assists|rebounds/i;
+
+/* ================= state ================= */
+let S={sport:store.get("sport","americanfootball_nfl"),book:store.get("book","draftkings"),mode:null,events:[],legs:[],games:[],books:[],signals:[],form:{},updated:null,note:""};
+let UI={tier:store.get("tier","safe"),legs:store.get("legsN",3),screen:"home"};
+
+/* ================= normalising providers =================
+ Every source becomes: {id, home_team, away_team, commence_time, bookmakers:[{key, markets:[{key, outcomes:[{name,price,point}]}]}], meta:{marketKey:{player,stat,team}}, fair:{"marketKey|outcome|point":prob}}
+ Market keys: h2h, spreads, totals, and prop|<statID>|<playerID> for player props. */
+function fromOddsAPI(list){return list.map(ev=>({id:"oa:"+ev.id,home_team:ev.home_team,away_team:ev.away_team,commence_time:ev.commence_time,bookmakers:ev.bookmakers.map(b=>({key:bookKey(b.key),markets:b.markets})),meta:{},fair:{}}))}
+function playerName(ev,id){const p=ev.players?.[id];if(p?.name)return p.name;if(p?.names?.display)return p.names.display;if(p?.firstName)return`${p.firstName} ${p.lastName||""}`.trim();const parts=String(id).split("_");const keep=parts.length>2&&/^\d+$/.test(parts[parts.length-2])?parts.slice(0,-2):parts.slice(0,-1);return keep.map(w=>w.charAt(0)+w.slice(1).toLowerCase()).join(" ")}
+function playerTeam(ev,id,home,away){const p=ev.players?.[id];const tid=p?.teamID;if(!tid)return null;if(tid===ev.teams?.home?.teamID)return home;if(tid===ev.teams?.away?.teamID)return away;return null}
+function fromSGO(list){
+  const out=[];
+  for(const ev of list){
+    const home=ev.teams?.home?.names?.long||ev.teams?.home?.names?.medium,away=ev.teams?.away?.names?.long||ev.teams?.away?.names?.medium;if(!home||!away)continue;
+    const E={id:"sgo:"+ev.eventID,home_team:home,away_team:away,commence_time:ev.status?.startsAt,bookmakers:[],meta:{},fair:{}};const books={};
+    const put=(bk,mkey,o)=>{const b=books[bk]||(books[bk]={key:bk,markets:{}});(b.markets[mkey]||(b.markets[mkey]=[])).push(o)};
+    for(const odd of Object.values(ev.odds||{})){
+      if(odd.periodID!=="game")continue;const ent=odd.statEntityID,bt=odd.betTypeID,side=odd.sideID;let mkey,name,isProp=false;
+      if(odd.statID==="points"&&(ent==="home"||ent==="away")&&bt==="ml"){mkey="h2h";name=side==="home"?home:away}
+      else if(odd.statID==="points"&&(ent==="home"||ent==="away")&&bt==="sp"){mkey="spreads";name=side==="home"?home:away}
+      else if(odd.statID==="points"&&ent==="all"&&bt==="ou"){mkey="totals";name=side==="over"?"Over":"Under"}
+      else if(!["all","home","away"].includes(ent)&&(bt==="ou"||bt==="yn")){isProp=true;mkey=`prop|${odd.statID}|${ent}`;name=side==="over"?"Over":side==="under"?"Under":side==="yes"?"Yes":"No";
+        if(!E.meta[mkey])E.meta[mkey]={player:playerName(ev,ent),stat:odd.statID,team:playerTeam(ev,ent,home,away),yn:bt==="yn"}}
+      else continue;
+      const fp=odd.fairOdds!=null?1/am2dec(+odd.fairOdds):null;const fpt=bt==="sp"?odd.fairSpread:bt==="ou"?odd.fairOverUnder:null;
+      if(fp)E.fair[`${mkey}|${name}|${fpt??""}`]=fp;
+      for(const [bk0,bm] of Object.entries(odd.byBookmaker||{})){
+        if(bm.available===false||bm.odds==null)continue;const bk=bookKey(bk0);
+        let point=bt==="sp"?+(bm.spread??odd.bookSpread):bt==="ou"?+(bm.overUnder??odd.bookOverUnder):undefined;
+        if(Number.isNaN(point))point=undefined;
+        if((bt==="sp"||bt==="ou")&&point===undefined)continue;
+        put(bk,mkey,{name,price:Math.round(+bm.odds),point});
+      }
+    }
+    E.bookmakers=Object.values(books).map(b=>({key:b.key,markets:Object.entries(b.markets).map(([key,outcomes])=>({key,outcomes}))}));
+    out.push(E);
+  }
+  return out;
+}
+// Merge the same game from two providers: books are combined, first source wins for a book it already has.
+function mergeEvents(a,b){
+  const key=e=>norm(e.home_team)+"|"+norm(e.away_team)+"|"+String(e.commence_time).slice(0,10);
+  const map=new Map(a.map(e=>[key(e),e]));
+  for(const e of b){const k=key(e);const m=map.get(k)||[...map.values()].find(x=>norm(x.home_team)===norm(e.home_team)&&Math.abs(new Date(x.commence_time)-new Date(e.commence_time))<6*36e5);
+    if(!m){map.set(k,e);continue}
+    for(const bk of e.bookmakers){const have=m.bookmakers.find(x=>x.key===bk.key);if(!have){m.bookmakers.push(bk);continue}for(const mk of bk.markets)if(!have.markets.some(x=>x.key===mk.key))have.markets.push(mk)}
+    Object.assign(m.meta,e.meta);for(const k2 in e.fair)if(!(k2 in m.fair))m.fair[k2]=e.fair[k2];}
+  return[...map.values()];
+}
+
+/* ================= odds model ================= */
+function samePoint(mk,o,x){if(mk==="h2h")return true;if(x.name===o.name)return x.point===o.point;return x.point===(mk==="spreads"?-o.point:o.point)}
+function analyze(events,target){
+  const legs=[],games=[],bookSet=new Set();
+  for(const ev of events){
+    for(const b of ev.bookmakers)bookSet.add(b.key);
+    const tb=ev.bookmakers.find(b=>b.key===target);if(!tb)continue;
+    const others=ev.bookmakers.filter(b=>b.key!==target&&!DFS.has(b.key));
+    const live=new Date(ev.commence_time)<=new Date();
+    games.push({id:ev.id,home:ev.home_team,away:ev.away_team,time:ev.commence_time,live});
+    for(const m of tb.markets){
+      const isProp=m.key.startsWith("prop|");const meta=ev.meta?.[m.key]||{};
+      // group target outcomes by line (props and alt lines can repeat)
+      const groups={};for(const o of m.outcomes){const g=m.key==="spreads"?Math.abs(o.point):o.point??"";(groups[g]||(groups[g]=[])).push(o)}
+      for(const grp of Object.values(groups)){
+        const two=grp.length===2;const tSum=two?grp.reduce((a,o)=>a+1/am2dec(o.price),0):null;
+        for(const o of grp){
+          let wsum=0,psum=0,n=0,pin=false,best=null;const ps=[];
+          for(const b of others){
+            const bm=b.markets.find(x=>x.key===m.key);if(!bm)continue;
+            const same=bm.outcomes.filter(x=>samePoint(m.key,o,x));
+            const mine=same.find(x=>x.name===o.name);if(!mine)continue;
+            if(!REF_ONLY.has(b.key)&&(!best||mine.price>best.price))best={book:b.key,price:mine.price};
+            if(same.length!==2)continue;
+            const tot=same.reduce((a,x)=>a+1/am2dec(x.price),0);const p=(1/am2dec(mine.price))/tot;const w=SHARP[b.key]||1;
+            psum+=w*p;wsum+=w;n++;ps.push(p);if(b.key==="pinnacle")pin=true;
+          }
+          const dec=am2dec(o.price);
+          const tFair=two?(1/dec)/tSum:null;
+          const sgoFair=ev.fair?.[`${m.key}|${o.name}|${o.point??""}`];
+          const fair=n?psum/wsum:sgoFair??tFair??(1/dec)*.93;
+          const src=n?"books":sgoFair?"consensus":two?"own":"est";
+          const mean=ps.length?ps.reduce((a,b)=>a+b,0)/ps.length:fair;
+          const disp=ps.length>1?Math.sqrt(ps.reduce((a,b)=>a+(b-mean)**2,0)/ps.length):.05;
+          let team=null,opp=null,label;
+          if(isProp){team=meta.team||null;opp=team?(team===ev.home_team?ev.away_team:ev.home_team):null;
+            label=meta.yn?`${meta.player} ${o.name==="Yes"?"":"NO "}${statName(meta.stat)}`:`${meta.player} ${o.name} ${o.point} ${statName(meta.stat)}`}
+          else if(m.key==="totals")label=`${o.name} ${o.point} · ${nick(ev.away_team)} @ ${nick(ev.home_team)}`;
+          else{team=o.name;opp=team===ev.home_team?ev.away_team:ev.home_team;label=m.key==="h2h"?`${o.name} ML`:`${o.name} ${o.point>0?"+":""}${o.point}`}
+          legs.push({id:`${ev.id}|${m.key}|${o.name}|${o.point??""}`,game:ev.id,matchup:`${ev.away_team} @ ${ev.home_team}`,time:ev.commence_time,live,market:isProp?"prop":m.key,mkey:m.key,side:o.name,point:o.point,team,opp,home:ev.home_team,away:ev.away_team,player:meta.player||null,stat:meta.stat||null,yn:!!meta.yn,label,price:o.price,dec,fair:clamp(fair,.01,.99),dkFair:tFair??1/dec,dkImp:1/dec,books:n,pin,disp,src,best});
+        }
+      }
+    }
+  }
+  return {legs,games,books:[...bookSet]};
+}
+
+/* ---- research signals -> team and player impact ---- */
+const KEY_POS={nfl:{QB:3,RB:1,WR:1,TE:.75,T:1,OT:1,G:.5,OG:.5,C:.75,OL:.75,DE:.75,EDGE:.75,DT:.5,LB:.5,CB:.75,S:.5,DB:.5,K:.5,P:.25},
+  "college-football":{QB:2.5,RB:.75,WR:.75,TE:.5,OL:.5,T:.5,G:.4,C:.5,DE:.5,LB:.4,CB:.5,S:.4},
+  nba:{PG:1.25,SG:1.25,SF:1.25,PF:1.25,C:1.25,G:1.25,F:1.25},"mens-college-basketball":{G:1,F:1,C:1}};
+const STATUS_W=s=>/\bout\b|injured reserve|\bir\b|suspend|season/i.test(s)?1:/doubt/i.test(s)?.75:/quest|day-to-day|game-time|gtd/i.test(s)?.3:0;
+function injurySignal(team,x,league){
+  const pos=x.pos||"";const base=(KEY_POS[league]||{})[pos]??.5;const w=STATUS_W(x.status);
+  const impact=-Math.round(base*w*4)/4;
+  return {team,player:x.name,pos,cat:"Injuries and availability",summary:`${x.name}${pos?" ("+pos+")":""}: ${x.status}${x.note?" · "+x.note:""}`,status:x.status,time:x.date||new Date().toISOString(),verified:true,impact:clamp(impact,-3,0),url:x.url||`https://www.espn.com/${league}/injuries`,src:"ESPN injury report",key:base>=1&&w>=.75};
+}
+const NEWS_RULES=[
+  [/suspend|arrest|charged|fined|discipline|investigat/i,"Public personal news",-1.5],
+  [/personal reasons|family|bereave|leave of absence|paternity|excused/i,"Public personal news",-1],
+  [/holdout|contract dispute|trade request/i,"Public personal news",-.5],
+  [/fired|hot seat|interim coach|locker room|benched|feud|frustrat/i,"Team situation",-1],
+  [/eliminat|tank/i,"Team situation",-.5],
+  [/clinch|win streak|winning streak|straight wins|won \w+ straight/i,"Team situation",.5],
+  [/traded|acquire|signed|released|waived|placed on|activated|named starter|to start/i,"Lineup and roster",0],
+  [/return|cleared|back at practice|full practice/i,"Lineup and roster",1],
+  [/out for the season|season-ending|torn|acl|fracture|surgery/i,"Injuries and availability",-1.5],
+  [/injur|hurt|ankle|knee|hamstring|concussion|shoulder/i,"Injuries and availability",-.5],
+  [/rival|revenge|former team|trash talk/i,"Rivalries and storylines",0],
+  [/weather|snow|wind|altitude|short week|back-to-back|travel|neutral site/i,"Schedule and environment",0]];
+const HEDGE=/reportedly|sources?\b|per\s|rumou?r|could|may\b|might|expected to|believed|speculat/i;
+function newsSignal(a,teams){
+  const text=`${a.title} ${a.desc}`;let cat="Lineup and roster",imp=0;
+  for(const [re,c,v] of NEWS_RULES)if(re.test(text)){cat=c;imp=v;break}
+  if(teams.length>2)imp=0; // league-wide roundups: show, don't score
+  return teams.map(t=>({team:t,player:"",pos:"",cat,summary:a.title+(a.desc?" · "+a.desc:""),time:a.time||new Date().toISOString(),verified:!HEDGE.test(text),impact:imp,url:a.url,src:"ESPN news"}));
+}
+const useRumor=()=>store.get("rumor",false);
+function teamImpact(team){
+  if(!team)return{net:0,list:[]};const k=norm(team);
+  const list=S.signals.filter(s=>norm(s.team)===k);
+  const net=clamp(list.filter(s=>s.verified||useRumor()).reduce((a,s)=>a+s.impact,0),-3,3);
+  return{net,list};
+}
+function playerSignals(name){if(!name)return[];const k=norm(name);return S.signals.filter(s=>s.player&&norm(s.player)===k)}
+function offenseHit(team){const k=norm(team);return S.signals.filter(s=>norm(s.team)===k&&(s.verified||useRumor())&&/^(QB|RB|WR|TE|T|OT|G|C|OL|PG|SG|SF|PF|F)$/.test(s.pos)).reduce((a,s)=>a+s.impact,0)}
+
+function scoreLeg(l){
+  let shift=0;const why=[];
+  if(l.market==="prop"){
+    const ps=playerSignals(l.player);const st=ps.map(s=>s.status||"").join(" ");
+    l.playerOut=/\bout\b|doubt|injured reserve|season/i.test(st);l.playerQ=/quest|day-to-day|gtd/i.test(st);
+    if(l.playerOut)why.push(`${l.player} listed ${ps[0].status}`);else if(l.playerQ)why.push(`${l.player} questionable`);
+    // a key teammate out pushes volume to others a little; opponent defensive injuries help overs
+    if(l.team){const mates=teamImpact(l.team).list.filter(s=>s.verified&&s.player&&norm(s.player)!==norm(l.player)&&/out|doubt/i.test(s.status||"")&&/^(WR|TE|RB|QB|G|F|PG|SG|SF|PF|C)$/.test(s.pos));
+      const over=l.side==="Over"||l.side==="Yes";
+      if(mates.length&&!/QB/.test(mates.map(m=>m.pos).join())){shift+=(over?.5:-.5)*Math.min(mates.length,2);why.push(`teammate out: ${mates[0].player}`)}
+      if(mates.some(m=>m.pos==="QB")){shift+=over?-1.5:1.5;why.push("starting QB out")}}
+  }else if(l.market==="totals"){
+    const off=clamp(offenseHit(l.home)+offenseHit(l.away),-4,0);
+    shift=(l.side==="Under"?-off:off)*.6;
+    if(off<=-1)why.push(`offense missing pieces (${off.toFixed(1)})`);
+  }else{
+    const me=teamImpact(l.team).net,op=teamImpact(l.opp).net;
+    shift=(me-op)*(l.market==="spreads"?.8:1);
+    if(op<=-1)why.push(`${nick(l.opp)} intel ${op.toFixed(1)}`);
+    if(me<=-1)why.push(`${nick(l.team)} intel ${me.toFixed(1)}`);
+    if(me>=1)why.push(`${nick(l.team)} intel +${me.toFixed(1)}`);
+  }
+  l.model=clamp(SIG(LOGIT(l.fair)+K_SHIFT*PRICED_IN*shift),.01,.99);
+  l.edge=l.model-l.fair;l.ev=l.model*l.dec-1;
+  const keyQ=l.playerQ||[l.team,l.opp,l.home,l.away].filter(Boolean).some(t=>teamImpact(t).list.some(s=>s.cat==="Injuries and availability"&&/quest|day-to-day|gtd/i.test(s.status||"")&&Math.abs(s.impact)>=.75));
+  l.conf=Math.round(clamp(Math.min(l.books,5)/5*45+(l.pin?20:0)+(l.disp<.015?20:l.disp<.03?10:0)+(keyQ?0:15)-(l.src==="est"?30:0)+(l.src==="consensus"?15:0),5,100));
+  const mv=movement(l);l.move=mv;
+  why.unshift(l.fair>l.dkFair+.004?`${bookName(S.book)} ${amStr(l.price)} vs fair ${p2am(l.fair)}`:`fair price ${p2am(l.fair)}`);
+  if(l.books)why.push(`${l.books} books${l.pin?" incl. Pinnacle":""}`);else why.push(l.src==="consensus"?"market consensus":"no other books to compare");
+  if(l.best&&l.best.price>l.price)why.push(`${amStr(l.best.price)} at ${bookName(l.best.book)}`);
+  if(mv&&Math.abs(mv.dp)>=.02)why.push(`line moved ${mv.dp>0?"toward":"away from"} this side`);
+  l.why=why.join(" · ");
+  l.score=Math.log(l.model*l.dec)+.0005*l.conf;
+  return l;
+}
+
+/* ---- line movement from stored snapshots ---- */
+function snapKey(){return "snap_"+S.sport+"_"+S.book+(S.mode==="sample"?"_sample":"")}
+function recordSnapshots(){
+  const all=store.get(snapKey(),{}),now=Date.now();
+  for(const l of S.legs){if(l.market==="prop")continue;const a=all[l.id]||(all[l.id]=[]);const last=a[a.length-1];if(!last||last[1]!==l.price||last[2]!==l.point||now-last[0]>36e5)a.push([now,l.price,l.point??null]);if(a.length>40)a.splice(0,a.length-40)}
+  const live=new Set(S.legs.map(l=>l.id));for(const k in all)if(!live.has(k)&&now-all[k].at(-1)[0]>2*864e5)delete all[k];
+  store.set(snapKey(),all);
+}
+function history(l){return (store.get(snapKey(),{})[l.id])||[]}
+function movement(l){const h=history(l);if(h.length<2)return null;const f=h[0],t=h.at(-1);return{dp:1/am2dec(t[1])-1/am2dec(f[1]),dpt:(t[2]??0)-(f[2]??0),from:f,to:t,n:h.length}}
+function spark(l,w=90,h=24){const H=history(l);if(H.length<2)return"";const ys=H.map(x=>1/am2dec(x[1]));const mn=Math.min(...ys),mx=Math.max(...ys),r=mx-mn||.01;const pts=ys.map((y,i)=>`${(i/(ys.length-1)*w).toFixed(1)},${(h-2-(y-mn)/r*(h-4)).toFixed(1)}`).join(" ");const up=ys.at(-1)>=ys[0];return`<svg class="spark" width="${w}" height="${h}" role="img" aria-label="Implied chance moved from ${pct(ys[0])} to ${pct(ys.at(-1))}"><polyline fill="none" stroke="${up?"var(--pos)":"var(--neg)"}" stroke-width="2" points="${pts}"/></svg>`}
+
+/* ---- correlation ---- */
+const isUp=l=>l.side==="Over"||l.side==="Yes";
+function corr(a,b){
+  if(a.game!==b.game)return{rho:0};
+  if(a.mkey===b.mkey)return{rho:-1,block:true,note:"both sides of one market"};
+  const pa=a.market==="prop",pb=b.market==="prop";
+  if(pa&&pb){
+    if(a.player===b.player){if(a.stat===b.stat)return{rho:-1,block:true,note:"two lines on the same stat"};return isUp(a)===isUp(b)?{rho:.35,note:`${a.player}'s stats rise and fall together`}:{rho:-.2,note:"opposite directions for one player"}}
+    const qbWr=(x,y)=>/passing/.test(x.stat)&&/receiving/.test(y.stat)&&x.team&&x.team===y.team;
+    if(qbWr(a,b)||qbWr(b,a))return isUp(a)===isUp(b)?{rho:.3,note:"passer and receiver on the same team"}:{rho:-.15,note:"passer and receiver pulling opposite ways"};
+    if(a.team&&a.team===b.team&&a.stat===b.stat&&/receiving|rushing/.test(a.stat))return isUp(a)===isUp(b)?{rho:-.08,note:"teammates share the same touches"}:{rho:.05};
+    return{rho:.05,note:"same game"};
+  }
+  if(pa||pb){const p=pa?a:b,g=pa?b:a;
+    if(g.market==="totals"){const same=isUp(p)===(g.side==="Over");return OFFENSE_STATS.test(p.stat)?{rho:same?.15:-.1,note:same?"player volume tends to come with the "+g.side.toLowerCase():"player and game total pull opposite ways"}:{rho:0}}
+    if(p.team&&g.team){const forTeam=g.team===p.team;return{rho:(forTeam===isUp(p))?.1:-.08,note:forTeam===isUp(p)?`${p.player} producing helps ${nick(g.team)}`:"player and team result pull opposite ways"}}
+    return{rho:0};}
+  const ts=[a,b].find(x=>x.market==="totals"),side=[a,b].find(x=>x.market!=="totals");
+  if(!ts){if(a.team===b.team)return{rho:.75,block:true,note:`${nick(a.team)} moneyline and spread move together; books treat them as one result`};return{rho:-.75,block:true,note:"opposite sides of the same game"}}
+  const fav=side.fair>.5;const over=ts.side==="Over";const rho=(fav===over)?.12:-.05;
+  return{rho,note:fav===over?`${nick(side.team)} ${fav?"covering":"keeping it close"} tends to come with the ${ts.side.toLowerCase()}`:"mild negative link"};
+}
+function corrFactor(legs){let f=1;const notes=[];for(let i=0;i<legs.length;i++)for(let j=i+1;j<legs.length;j++){const c=corr(legs[i],legs[j]);if(!c.rho)continue;const a=legs[i].model,b=legs[j].model;f*=1+c.rho*Math.sqrt((1-a)*(1-b)/(a*b));if(c.note)notes.push(c.note)}return{f:Math.max(f,.05),notes}}
+
+/* ---- parlay search: pre-filter + beam search ---- */
+function filters(){return{window:$("f-window").value,minOdds:+$("f-minodds").value,maxOdds:+$("f-maxodds").value,minP:+$("f-minp").value,minPP:+$("f-minpp").value,stat:$("f-stat").value,exclude:$("f-exclude").value.split(",").map(norm).filter(Boolean),mk:{h2h:$("f-h2h").checked,spreads:$("f-spreads").checked,totals:$("f-totals").checked,prop:$("f-props").checked},sgp:$("f-sgp").checked,dogs:$("f-dogs").checked,upsets:$("f-upsets").checked,avoid:$("f-avoid").checked,posev:$("f-posev").checked}}
+function legOK(l,F){
+  if(!F.mk[l.market])return false;
+  if(l.market==="prop"&&F.stat&&statGroup(l.stat)!==F.stat)return false;
+  if(l.price<F.minOdds||l.price>F.maxOdds)return false;
+  if(l.model<F.minP)return false;
+  if(F.posev&&l.edge<=0&&l.ev<=0)return false;
+  if(F.dogs&&!((l.market==="h2h"||l.market==="spreads")&&l.fair<.5))return false;
+  if(F.exclude.some(x=>[l.home,l.away,l.player].some(t=>t&&norm(t).includes(x))))return false;
+  if(F.avoid){if(l.playerOut)return false;if(l.team&&l.market!=="prop"&&teamImpact(l.team).list.some(s=>s.key&&s.verified&&/out|doubt|injured reserve/i.test(s.status||"")))return false}
+  const h=(new Date(l.time)-Date.now())/36e5;
+  if(F.window==="live"&&!l.live)return false;
+  if(F.window!=="all"&&F.window!=="live"&&(h>+F.window||l.live))return false;
+  return true;
+}
+function search(n,F,tierKey="custom",beamW=160){
+  const t=TIERS[tierKey],mid=tierKey==="custom"?0:t.hit[0]>0?Math.sqrt(t.hit[0]*t.hit[1]):t.hit[1]/3,pt=mid?mid**(1/n):0;
+  const adj=l=>l.score-(pt?.6*Math.max(0,Math.log(pt*.9/l.model)):0);
+  const pool=S.legs.filter(l=>legOK(l,F)).sort((a,b)=>adj(b)-adj(a)).slice(0,Math.max(60,n*4));
+  let beams=[{legs:[],last:-1,s:0,games:new Set()}];
+  for(let step=0;step<n;step++){
+    const next=[];
+    for(const b of beams)for(let i=b.last+1;i<pool.length;i++){
+      const l=pool[i];
+      if(b.games.has(l.game)){if(!F.sgp)continue;if(b.legs.some(x=>x.game===l.game&&corr(x,l).block))continue;if(b.legs.filter(x=>x.game===l.game).length>=4)continue}
+      const legs=[...b.legs,l];const cf=corrFactor(legs).f;
+      next.push({legs,last:i,s:legs.reduce((a,x)=>a+adj(x),0)+Math.log(cf),games:new Set([...b.games,l.game])});
+    }
+    next.sort((a,b)=>b.s-a.s);beams=next.slice(0,beamW);
+    if(!beams.length)break;
+  }
+  return {pool,res:beams.filter(b=>b.legs.length===n).map(b=>finish(b.legs))};
+}
+function finish(legs){
+  const {f,notes}=corrFactor(legs);
+  const P=clamp(legs.reduce((a,l)=>a*l.model,1)*f,0,1),Pfair=legs.reduce((a,l)=>a*l.fair,1)*f,D=legs.reduce((a,l)=>a*l.dec,1);
+  const conf=Math.round(legs.reduce((a,l)=>a+l.conf,0)/legs.length);
+  // Same-game legs: books price the correlation into their same-game parlay payout, so assume the payout shrinks by the same factor.
+  const sgp=new Set(legs.map(l=>l.game)).size<legs.length,Deff=sgp&&f>1?D/f:D;
+  return{legs,P,Pfair,D:Deff,Dlist:D,sgp,ev:P*Deff-1,conf,notes,corr:f,book:S.book,id:S.book+":"+legs.map(l=>l.id).sort().join("~")};
+}
+function rankParlays(n,tierKey,F,limit=10){
+  const t=TIERS[tierKey];const {pool,res}=search(n,F,tierKey);
+  let list=res.filter(p=>p.P>=F.minPP);
+  if(F.upsets)list=list.filter(p=>p.legs.some(l=>l.market==="h2h"&&l.price>=120));
+  for(const p of list){const inRange=p.P>=t.hit[0]&&p.P<=t.hit[1];p.inTier=inRange;p.rank=p.ev+(inRange?0:-.3-.2*Math.abs(Math.log10(p.P/(p.P<t.hit[0]?t.hit[0]:t.hit[1]||1e-9))))+(p.conf-50)/1000}
+  list.sort((a,b)=>b.rank-a.rank);
+  const picked=[],cap=Math.max(1,Math.floor(n/2));
+  for(const p of list){if(picked.every(q=>q.legs.filter(l=>p.legs.includes(l)).length<=cap))picked.push(p);if(picked.length>=limit)break}
+  return{pool,list:picked};
+}
+
+/* ---- underdog radar ---- */
+function radar(){
+  return S.legs.filter(l=>l.market==="h2h"&&l.price>=100&&l.fair<.5).map(l=>{
+    const gap=(l.model-l.dkFair)*100;const me=teamImpact(l.team).net,op=teamImpact(l.opp).net;
+    const mv=l.move?l.move.dp*100:0;const fm=(S.form[norm(l.team)]?.hot??50)-(S.form[norm(l.opp)]?.hot??50);
+    const score=Math.round(clamp(50+8*gap-4*op+4*me+3*mv+.15*fm,0,100));
+    const reasons=[];
+    if(gap>.5)reasons.push(`model gives ${pct(l.model)} vs ${bookName(S.book)} ${pct(l.dkFair)}`);
+    if(op<=-1)reasons.push(`${nick(l.opp)} hit by news (${op.toFixed(1)})`);
+    if(me<=-1)reasons.push(`but ${nick(l.team)} has its own problems (${me.toFixed(1)})`);
+    if(mv>=1.5)reasons.push(`money moving toward ${nick(l.team)} (+${mv.toFixed(1)} pts)`);
+    if(mv<=-1.5)reasons.push(`line drifting away from ${nick(l.team)}`);
+    if(fm>=10)reasons.push(`${nick(l.team)} in better form`);
+    if(l.team===l.home)reasons.push("home side");
+    return{...l,upset:score,reasons};
+  }).sort((a,b)=>b.upset-a.upset);
+}
+
+/* ================= data loading ================= */
+async function getJSON(url,opt){const r=await fetch(url,opt);if(!r.ok){const t=await r.text().catch(()=>"");const e=new Error(`HTTP ${r.status}`);e.status=r.status;e.body=t;throw e}return{j:await r.json(),h:r.headers}}
+function usage(){return store.get("usage_"+month(),{sgo:0,oa:null})}
+function addUsage(k,v){const u=usage();if(k==="sgo")u.sgo+=v;else u.oa=v;store.set("usage_"+month(),u)}
+async function loadSGO(key){
+  let all=[],cursor=null,pages=0;
+  do{const q=new URLSearchParams({leagueID:sp().sgo,oddsAvailable:"true",finalized:"false",limit:"50"});if(cursor)q.set("cursor",cursor);
+    const {j}=await getJSON(`https://api.sportsgameodds.com/v2/events?${q}`,{headers:{"x-api-key":key}});
+    all=all.concat(j.data||[]);cursor=j.nextCursor;pages++;}while(cursor&&pages<3);
+  addUsage("sgo",all.length);
+  return fromSGO(all);
+}
+async function loadOA(key){
+  const regions=store.get("pin",true)?"us,us2,eu":"us,us2";
+  const {j,h}=await getJSON(`https://api.the-odds-api.com/v4/sports/${S.sport}/odds/?apiKey=${encodeURIComponent(key)}&regions=${regions}&markets=h2h,spreads,totals&oddsFormat=american`);
+  const left=h.get("x-requests-remaining");if(left)addUsage("oa",+left);
+  return fromOddsAPI(j);
+}
+async function loadLive(){
+  const sk=store.get("sgoKey",""),ok=store.get("key","");
+  if(!sk&&!ok){openSettings("Add a free odds key, or use sample data.");return}
+  status("Loading odds…");
+  const errs=[];let evs=[];
+  const [a,b]=await Promise.allSettled([sk?loadSGO(sk):Promise.resolve([]),ok?loadOA(ok):Promise.resolve([])]);
+  for(const [r,name] of [[a,"SportsGameOdds"],[b,"The Odds API"]]){if(r.status==="fulfilled")evs=mergeEvents(evs,r.value);else{const e=r.reason;errs.push(`${name}: ${e.status===401||e.status===403?"key rejected":e.status===429?"out of free requests":e.status?"error "+e.status:"couldn't connect"}`)}}
+  if(!evs.length){status(errs.length?errs.join(". ")+".":"No games with odds right now for this sport.");render();return}
+  S.events=evs;S.mode="live";S.signals=[];S.form={};
+  status("Loading injuries, news and standings…");
+  const lg=sp().web;await Promise.allSettled([loadInjuries(lg),loadNews(lg,evs),loadStandings()]);
+  S.updated=new Date().toISOString();compute();recordSnapshots();compute();checkAlerts();
+  const u=usage();
+  status(`Updated ${new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}. ${S.games.length} games at ${bookName(S.book)}, ${S.legs.filter(l=>l.market==="prop").length} props, ${S.books.length} books compared.${sk?` SportsGameOdds: ${u.sgo} of 2,500 games used this month.`:""}${u.oa!=null&&ok?` Odds API: ${u.oa} credits left.`:""}${errs.length?" "+errs.join(". ")+".":""}`,!errs.length);
+  render();
+}
+async function loadInjuries(lg){
+  const {j}=await getJSON(`https://site.api.espn.com/apis/site/v2/sports/${sp().espn}/injuries`);
+  for(const t of j.injuries||[]){const name=t.displayName||t.team?.displayName;if(!name)continue;
+    for(const x of t.injuries||[]){const s=injurySignal(name,{name:x.athlete?.displayName||"Unknown",pos:x.athlete?.position?.abbreviation||"",status:x.status||x.type?.description||"",note:x.shortComment||"",date:x.date},lg);if(s.impact<0||/quest/i.test(s.status))S.signals.push(s)}}
+}
+async function loadNews(lg,events){
+  const {j}=await getJSON(`https://site.api.espn.com/apis/site/v2/sports/${sp().espn}/news?limit=100`);
+  const names=[...new Set(events.flatMap(e=>[e.home_team,e.away_team]))];
+  for(const a of j.articles||[]){const text=`${a.headline||""} ${a.description||""}`;const cats=(a.categories||[]).filter(c=>c.type==="team").map(c=>norm(c.description||""));
+    const teams=names.filter(t=>cats.includes(norm(t))||text.includes(t)||new RegExp(`\\b${nick(t)}\\b`).test(text));
+    if(teams.length)S.signals.push(...newsSignal({title:a.headline||"",desc:a.description||"",url:a.links?.web?.href||"",time:a.published},teams))}
+}
+async function loadStandings(){
+  const {j}=await getJSON(`https://site.api.espn.com/apis/v2/sports/${sp().espn}/standings`);
+  const walk=o=>{if(!o||typeof o!=="object")return;if(Array.isArray(o)){o.forEach(walk);return}
+    if(o.team&&Array.isArray(o.stats)){const st={};for(const s of o.stats)st[s.name||s.type]=s;const w=+(st.wins?.value??0),l=+(st.losses?.value??0),gp=w+l+(+(st.ties?.value??0))||1;
+      const streak=st.streak?.displayValue||"";const sv=(/^W/.test(streak)?1:/^L/.test(streak)?-1:0)*(parseInt(streak.slice(1))||0);const diff=+(st.pointDifferential?.value??st.differential?.value??0);
+      S.form[norm(o.team.displayName)]={team:o.team.displayName,rec:st.overall?.displayValue||`${w}-${l}`,streak,diffpg:diff/gp,hot:Math.round(clamp(50+((w/gp)-.5)*60+sv*4+clamp(diff/gp,-15,15),0,100))}}
+    for(const k in o)if(k!=="team")walk(o[k])};
+  walk(j);
+}
+
+/* ---- sample mode: Week 14 NFL ---- */
+function loadSample(){
+  // Matchups, favorites, spreads and totals as ESPN listed the DraftKings lines on Dec 7, 2026.
+  // Moneylines, every other price, all props and the line history are simulated from those numbers.
+  const G=[["Minnesota Vikings","New England Patriots","a",5.5,39.5,"2026-12-11T01:15:00Z"],["Kansas City Chiefs","Cincinnati Bengals","a",1.5,46.5,"2026-12-13T18:00:00Z"],["Atlanta Falcons","Cleveland Browns","h",3.5,37.5,"2026-12-13T18:00:00Z"],["Tennessee Titans","Detroit Lions","h",9.5,54.5,"2026-12-13T18:00:00Z"],["Chicago Bears","Miami Dolphins","a",16.5,42.5,"2026-12-13T18:00:00Z"],["Denver Broncos","New York Jets","a",3.5,41.5,"2026-12-13T18:00:00Z"],["Indianapolis Colts","Philadelphia Eagles","h",4.5,42.5,"2026-12-13T18:00:00Z"],["Houston Texans","Washington Commanders","a",3.5,43.5,"2026-12-13T18:00:00Z"],["New Orleans Saints","Carolina Panthers","h",6.5,45.5,"2026-12-13T18:00:00Z"],["Tampa Bay Buccaneers","Baltimore Ravens","h",1.5,44.5,"2026-12-13T18:00:00Z"],["Los Angeles Chargers","Las Vegas Raiders","h",3.5,42.5,"2026-12-13T21:05:00Z"],["Los Angeles Rams","San Francisco 49ers","h",3.5,47.5,"2026-12-13T21:25:00Z"],["New York Giants","Seattle Seahawks","h",7,41.5,"2026-12-13T21:25:00Z"],["Buffalo Bills","Green Bay Packers","a",2.5,49.5,"2026-12-14T01:20:00Z"],["Pittsburgh Steelers","Jacksonville Jaguars","h",6.5,41.5,"2026-12-15T01:15:00Z"]];
+  // Players named in this week's reports, with simulated lines: [team, player, stat, line]
+  const PR=[["Chicago Bears","Caleb Williams","passing_yards",238.5],["Chicago Bears","Caleb Williams","passing_touchdowns",1.5],["San Francisco 49ers","Brock Purdy","passing_yards",256.5],["San Francisco 49ers","Brock Purdy","passing_touchdowns",1.5],["Green Bay Packers","Jordan Love","passing_yards",262.5],["Green Bay Packers","Josh Jacobs","rushing_yards",71.5],["Green Bay Packers","Josh Jacobs","touchdowns",null],["Tennessee Titans","Cam Ward","passing_yards",224.5],["Detroit Lions","Jahmyr Gibbs","rushing_yards",78.5],["Detroit Lions","Jahmyr Gibbs","touchdowns",null],["Tampa Bay Buccaneers","Baker Mayfield","passing_yards",241.5],["Tampa Bay Buccaneers","Bucky Irving","rushing_yards",68.5],["New Orleans Saints","Travis Etienne","rushing_yards",74.5],["Jacksonville Jaguars","Trevor Lawrence","passing_yards",231.5],["Cincinnati Bengals","Joe Burrow","passing_yards",252.5],["Cincinnati Bengals","Tee Higgins","receiving_yards",58.5],["Cleveland Browns","Shedeur Sanders","passing_yards",214.5],["Washington Commanders","Jayden Daniels","passing_yards",219.5],["Washington Commanders","Jayden Daniels","rushing_yards",38.5],["Atlanta Falcons","Michael Penix Jr.","passing_yards",209.5],["Seattle Seahawks","Zach Charbonnet","rushing_yards",64.5],["Seattle Seahawks","Zach Charbonnet","touchdowns",null],["Los Angeles Rams","Matthew Stafford","passing_yards",248.5],["Philadelphia Eagles","DeVonta Smith","receiving_yards",61.5],["Houston Texans","Marvin Harrison Jr.","receiving_yards",55.5],["New York Giants","Malik Nabers","receiving_yards",72.5],["Buffalo Bills","Josh Allen","passing_yards",244.5],["Buffalo Bills","Josh Allen","touchdowns",null]];
+  const Phi=z=>{const t=1/(1+.2316419*Math.abs(z)),d=.3989423*Math.exp(-z*z/2),p=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-p:p};
+  const toAm=(p,vig)=>{const q=clamp(p*(1+vig/2),.02,.98);const d=1/q;return Math.round(d>=2?(d-1)*100:-100/(d-1))};
+  const pair=(p,vig)=>[toAm(p,vig),toAm(1-p,vig)];
+  const BK=["draftkings","fanduel","betmgm","caesars","espnbet","fanatics","pinnacle"];
+  const events=G.map((g,i)=>{
+    const [away,home,fs,sprd,tot,time]=g;const favHome=fs==="h";
+    const pFav=Phi(sprd/12.5);const pHome=favHome?pFav:1-pFav;const ev={id:"wk14-"+i,home_team:home,away_team:away,commence_time:time,meta:{},fair:{}};
+    const props=PR.filter(p=>p[0]===home||p[0]===away);
+    ev.bookmakers=BK.map(k=>{
+      const r=hash(away+k)-.5,r2=hash(home+k)-.5,soft=k!=="pinnacle";
+      const bias=soft?(hash(away+k+"b")-.5)*.035:r*.01;
+      const vig=k==="pinnacle"?.025:.048;
+      const ph=clamp(pHome+bias,.03,.97);const [mh,ma]=pair(ph,vig);
+      const hs=favHome?-sprd:sprd;const [sh,sa]=pair(.5+(soft?r2*.04:0),vig);const ov=.5+(soft?(hash(home+k+"t")-.5)*.05:0);const [o,u]=pair(ov,vig);
+      const markets=[{key:"h2h",outcomes:[{name:home,price:mh},{name:away,price:ma}]},{key:"spreads",outcomes:[{name:home,price:sh,point:hs},{name:away,price:sa,point:-hs}]},{key:"totals",outcomes:[{name:"Over",price:o,point:tot},{name:"Under",price:u,point:tot}]}];
+      for(const [team,pl,stat,line] of props){
+        if(k==="pinnacle"&&hash(pl+stat)<.5)continue; // not every prop at every book
+        const mk=`prop|${stat}|${pl.toUpperCase().replace(/[^A-Z]+/g,"_")}_NFL`;ev.meta[mk]={player:pl,stat,team,yn:line==null};
+        const pb=(hash(pl+stat+k)-.5)*.04;
+        if(line==null){const pTD=clamp(.42+(hash(pl+"td")-.5)*.2+pb,.15,.7);markets.push({key:mk,outcomes:[{name:"Yes",price:toAm(pTD,.06)},{name:"No",price:toAm(1-pTD,.06)}]})}
+        else{const [po,pu]=pair(.5+pb,vig);markets.push({key:mk,outcomes:[{name:"Over",price:po,point:line},{name:"Under",price:pu,point:line}]})}
+      }
+      return{key:k,markets};
+    });
+    return ev;
+  });
+  S.events=events;S.mode="sample";S.sport="americanfootball_nfl";$("sport").value=S.sport;
+  S.signals=SAMPLE_SIGNALS.map(s=>({...s}));
+  S.form={};for(const [t,rec,streak] of SAMPLE_FORM){const [w,l]=rec.split("-").map(Number);const sv=(/^W/.test(streak)?1:/^L/.test(streak)?-1:0)*(parseInt(streak.slice(1))||0);S.form[norm(t)]={team:t,rec,streak,diffpg:null,hot:Math.round(clamp(50+((w/(w+l))-.5)*60+sv*4,0,100))}}
+  compute();
+  const all={},now=Date.now();
+  for(const l of S.legs){if(l.market==="prop")continue;const drift=(hash(l.id)-.5)*.08;const pts=[];for(let k=5;k>=1;k--){const p=clamp(1/l.dec-drift*k/5,.03,.97);pts.push([now-k*36e5,Math.round(p>=.5?-100*p/(1-p):100*(1-p)/p),l.point??null])}pts.push([now,l.price,l.point??null]);all[l.id]=pts}
+  for(const l of S.legs)if(l.game==="wk14-7"&&l.market==="spreads"){const a=all[l.id];const p0=l.team==="Houston Texans"?-1.5:1.5;a[0][2]=p0;a[1][2]=p0;a[2][2]=p0*(2.5/1.5)}
+  store.set(snapKey(),all);
+  S.updated=new Date().toISOString();compute();checkAlerts();
+  status("Sample mode: Week 14 NFL matchups with spreads and totals as listed on Dec 7. Moneylines, other books, player props and line history are simulated; intel signals are real reports from Dec 4–7 with links. Add a free odds key in Settings for live prices.",true);
+  render();
+}
+const SAMPLE_SIGNALS=[
+ {team:"Washington Commanders",player:"Jayden Daniels",pos:"QB",cat:"Injuries and availability",status:"Questionable (ankle, scans Monday)",summary:"Jayden Daniels (QB) left Week 13 with an ankle injury on the first drive. X-rays normal; further scans Monday. Left the stadium in a boot.",time:"2026-12-07T02:00:00Z",verified:true,impact:-2,url:"https://www.southernsportstoday.com/2026/12/07/nfl-injury-roundup-qbs-jayden-daniels-michael-penix-jr-hurt-again/",src:"AP via Southern Sports Today",key:true},
+ {team:"Atlanta Falcons",player:"Michael Penix Jr.",pos:"QB",cat:"Injuries and availability",status:"Questionable (left shoulder, MRI)",summary:"Michael Penix Jr. (QB) left after one drive with a throwing-shoulder injury; MRI scheduled. Andy Dalton starts if he misses time (Dalton threw 2 INTs in relief).",time:"2026-12-07T02:00:00Z",verified:true,impact:-2,url:"https://www.southernsportstoday.com/2026/12/07/nfl-injury-roundup-qbs-jayden-daniels-michael-penix-jr-hurt-again/",src:"AP via Southern Sports Today",key:true},
+ {team:"New England Patriots",player:"Drake Maye",pos:"QB",cat:"Injuries and availability",status:"Out in Week 13 (fibula); Thursday status not announced",summary:"Drake Maye (QB) was ruled out for Week 13 with a fibula injury. Status for Thursday's short-week game vs Minnesota not yet reported.",time:"2026-12-04T22:00:00Z",verified:false,impact:-2,url:"https://nfl.com/news/nfl-news-roundup-latest-league-updates-from-friday-dec-4",src:"NFL.com roundup",key:true},
+ {team:"Detroit Lions",player:"Penei Sewell",pos:"T",cat:"Injuries and availability",status:"Out (knee, reported MCL sprain)",summary:"Penei Sewell (LT) was carted off with a knee injury; reported as an MCL sprain.",time:"2026-12-07T00:00:00Z",verified:true,impact:-1,url:"https://www.nfl.com/news/2026-nfl-season-week-13-what-we-learned-from-sunday-s-games",src:"NFL.com",key:true},
+ {team:"Detroit Lions",player:"Jahmyr Gibbs",pos:"RB",cat:"Injuries and availability",status:"Questionable (ankle)",summary:"Jahmyr Gibbs (RB) left late with a right-ankle injury; said he'll be fine with a week of treatment.",time:"2026-12-07T00:00:00Z",verified:true,impact:-.25,url:"https://www.southernsportstoday.com/2026/12/07/nfl-injury-roundup-qbs-jayden-daniels-michael-penix-jr-hurt-again/",src:"AP via Southern Sports Today"},
+ {team:"Cleveland Browns",player:"Carson Schwesinger",pos:"LB",cat:"Injuries and availability",status:"Out for season (tibia/fibula)",summary:"Carson Schwesinger (LB) suffered a season-ending leg fracture; CB Denzel Ward also left with an injury.",time:"2026-12-07T00:00:00Z",verified:true,impact:-1,url:"https://www.southernsportstoday.com/2026/12/07/nfl-injury-roundup-qbs-jayden-daniels-michael-penix-jr-hurt-again/",src:"AP via Southern Sports Today"},
+ {team:"Pittsburgh Steelers",player:"Rico Dowdle",pos:"RB",cat:"Injuries and availability",status:"Concussion protocol",summary:"Rico Dowdle (RB) was ruled out vs Houston with a concussion after a hit from Jalen Pitre.",time:"2026-12-07T03:00:00Z",verified:true,impact:-.5,url:"https://www.southernsportstoday.com/2026/12/07/nfl-injury-roundup-qbs-jayden-daniels-michael-penix-jr-hurt-again/",src:"AP via Southern Sports Today"},
+ {team:"Miami Dolphins",player:"Ollie Gordon II",pos:"RB",cat:"Injuries and availability",status:"Questionable (ankle)",summary:"Ollie Gordon II (RB) missed the second half of a 41-10 loss at Denver with an ankle injury.",time:"2026-12-07T00:00:00Z",verified:true,impact:-.25,url:"https://www.southernsportstoday.com/2026/12/07/nfl-injury-roundup-qbs-jayden-daniels-michael-penix-jr-hurt-again/",src:"AP via Southern Sports Today"},
+ {team:"Miami Dolphins",player:"",pos:"",cat:"Team situation",status:"",summary:"Dolphins (1-11) eliminated from playoff contention after losing 41-10 at Denver.",time:"2026-12-07T00:00:00Z",verified:true,impact:-.5,url:"https://sports.yahoo.com/nfl/live/nfl-scores-news-live-updates-week-13-schedule-inactives-highlights-stats-where-to-watch-140614037.html",src:"Yahoo Sports"},
+ {team:"Los Angeles Chargers",player:"",pos:"",cat:"Team situation",status:"",summary:"Chargers (1-11) eliminated after a 20-12 loss to Tampa Bay; Justin Herbert threw 2 INTs in his first game back from a concussion.",time:"2026-12-06T21:00:00Z",verified:true,impact:-.5,url:"https://www.nfl.com/news/2026-nfl-season-week-13-what-we-learned-from-sunday-s-games",src:"NFL.com"},
+ {team:"Chicago Bears",player:"",pos:"",cat:"Team situation",status:"",summary:"Bears (10-2) have won seven straight after a 27-9 win over Jacksonville; Caleb Williams threw 3 TDs.",time:"2026-12-06T21:00:00Z",verified:true,impact:.5,url:"https://www.nfl.com/news/2026-nfl-season-week-13-what-we-learned-from-sunday-s-games",src:"NFL.com"},
+ {team:"Green Bay Packers",player:"Micah Parsons",pos:"EDGE",cat:"Lineup and roster",status:"Active",summary:"Micah Parsons is back from his ACL injury with sacks in both games since returning. G Aaron Banks left Week 13 with an elbow injury.",time:"2026-12-06T21:00:00Z",verified:true,impact:.5,url:"https://www.nfl.com/news/2026-nfl-season-week-13-what-we-learned-from-sunday-s-games",src:"NFL.com"},
+ {team:"Seattle Seahawks",player:"Jadarian Price",pos:"RB",cat:"Injuries and availability",status:"Reported torn ACL",summary:"Rookie RB Jadarian Price reportedly tore his ACL in practice; Zach Charbonnet leads the backfield. QB Drew Lock to have season-ending elbow surgery.",time:"2026-12-06T15:00:00Z",verified:false,impact:-.75,url:"https://sports.yahoo.com/nfl/live/nfl-scores-news-live-updates-week-13-schedule-inactives-highlights-stats-where-to-watch-140614037.html",src:"Yahoo Sports"},
+ {team:"Jacksonville Jaguars",player:"",pos:"",cat:"Injuries and availability",status:"Concussions",summary:"LB Jalen McLeod and S Caleb Ransaw left Week 13 with concussions; Trevor Lawrence threw 3 INTs in a 27-9 loss.",time:"2026-12-07T00:00:00Z",verified:true,impact:-.5,url:"https://www.southernsportstoday.com/2026/12/07/nfl-injury-roundup-qbs-jayden-daniels-michael-penix-jr-hurt-again/",src:"AP via Southern Sports Today"},
+ {team:"Los Angeles Rams",player:"",pos:"",cat:"Rivalries and storylines",status:"",summary:"NFC West rivalry game at San Francisco (11-1); Rams (7-5) in the wild-card race. Myles Garrett listed week to week (hamstring).",time:"2026-12-04T22:00:00Z",verified:true,impact:0,url:"https://nfl.com/news/nfl-news-roundup-latest-league-updates-from-friday-dec-4",src:"NFL.com roundup"},
+ {team:"Minnesota Vikings",player:"",pos:"",cat:"Schedule and environment",status:"",summary:"Short week: Minnesota played Sunday's late window and travels to New England for Thursday night.",time:"2026-12-07T00:00:00Z",verified:true,impact:0,url:"https://www.espn.com/nfl/schedule/_/week/14/year/2026/seasontype/2",src:"ESPN schedule"}];
+const SAMPLE_FORM=[["San Francisco 49ers","11-1",""],["Chicago Bears","10-2","W7"],["Buffalo Bills","10-2","L1"],["Detroit Lions","9-3","W1"],["Kansas City Chiefs","9-3","W1"],["Denver Broncos","9-3","W1"],["Cincinnati Bengals","8-4","L1"],["Jacksonville Jaguars","8-4","L1"],["Minnesota Vikings","8-3",""],["Pittsburgh Steelers","8-4","W1"],["New England Patriots","7-5","W1"],["Cleveland Browns","7-5","W1"],["Green Bay Packers","7-5","W1"],["Los Angeles Rams","7-5","L1"],["New York Giants","7-4-1","L1"],["Carolina Panthers","6-5",""],["Seattle Seahawks","6-5",""],["Houston Texans","5-7","L1"],["Las Vegas Raiders","5-7",""],["Washington Commanders","5-6-1","L1"],["Tampa Bay Buccaneers","4-8","W1"],["Baltimore Ravens","4-8",""],["New York Jets","4-8",""],["Philadelphia Eagles","4-8","L1"],["Indianapolis Colts","3-9",""],["Atlanta Falcons","3-9","L1"],["New Orleans Saints","3-9","L1"],["Tennessee Titans","2-10","W1"],["Miami Dolphins","1-11","L1"],["Los Angeles Chargers","1-11","L1"]];
+
+
+function compute(){
+  const a=analyze(S.events,S.book);
+  S.books=a.books.filter(b=>!REF_ONLY.has(b)).sort((x,y)=>bookName(x).localeCompare(bookName(y)));
+  if(S.events.length&&!a.legs.length&&S.books.length&&!S.books.includes(S.book)){S.book=S.books.includes("draftkings")?"draftkings":S.books[0];store.set("book",S.book);return compute()}
+  S.legs=a.legs.map(scoreLeg);S.games=a.games;fillBookSelect();fillStatSelects();
+}
+function fillBookSelect(){const sel=$("book");const list=S.books.length?S.books:["draftkings"];sel.innerHTML=list.map(b=>`<option value="${esc(b)}" ${b===S.book?"selected":""}>${esc(bookName(b))}</option>`).join("")}
+function fillStatSelects(){const groups=[...new Set(S.legs.filter(l=>l.market==="prop").map(l=>statGroup(l.stat)))].sort();for(const id of ["f-stat","p-stat"]){const el=$(id),cur=el.value;el.innerHTML=`<option value="">All props</option>`+groups.map(g=>`<option ${g===cur?"selected":""}>${esc(g)}</option>`).join("")}}
+
+/* ================= alerts ================= */
+function alertCfg(){return store.get("alerts",{upset:true,upsetT:70,inj:true,watch:"",move:true,moveT:1.5,leg:true,live:false})}
+function fire(id,title,body){
+  const seen=store.get("alertSeen",{});if(seen[id])return;seen[id]=Date.now();store.set("alertSeen",seen);
+  const log=store.get("alertLog",[]);log.unshift({t:Date.now(),title,body});store.set("alertLog",log.slice(0,100));
+  if("Notification" in window&&Notification.permission==="granted"){try{new Notification(title,{body})}catch(e){}}
+}
+function checkAlerts(){
+  if(!S.legs.length)return;const c=alertCfg();
+  if(c.upset)for(const d of radar())if(d.upset>=c.upsetT)fire(`up|${d.id}|${c.upsetT}`,`Upset alert: ${d.team} (${amStr(d.price)})`,`Upset score ${d.upset}. ${d.reasons.slice(0,2).join("; ")}`);
+  if(c.inj&&c.watch.trim()){const w=c.watch.split(",").map(norm).filter(Boolean);for(const s of S.signals)if(s.cat==="Injuries and availability"||s.cat==="Lineup and roster")if(w.some(x=>norm(s.team).includes(x)||norm(s.player).includes(x)))fire(`inj|${s.team}|${s.summary.slice(0,60)}`,`${s.team}: ${s.player||s.cat}`,s.summary)}
+  if(c.move)for(const l of S.legs){if(l.market!=="spreads")continue;const h=history(l).filter(x=>Date.now()-x[0]<=36e5*1.05);if(h.length<2)continue;const d=(h.at(-1)[2]??0)-(h[0][2]??0);if(Math.abs(d)>=c.moveT)fire(`mv|${l.id}|${h.at(-1)[2]}`,`Line move: ${l.label}`,`Spread moved ${d>0?"+":""}${d} points in the last hour.`)}
+  if(c.leg)for(const b of store.get("bets",[]).filter(b=>b.result==="pending"))for(const bl of b.legs){const l=S.legs.find(x=>x.id===bl.id);if(!l)continue;
+    if(l.playerOut)fire(`leg-p|${b.id}|${l.id}`,`Saved parlay leg at risk: ${l.label}`,`${l.player} is listed out or doubtful.`);
+    else if(l.team&&l.market!=="prop"&&teamImpact(l.team).list.some(s=>s.key&&/out|doubt/i.test(s.status||"")))fire(`leg-inj|${b.id}|${l.id}`,`Saved parlay leg at risk: ${l.label}`,`${nick(l.team)} has a key player listed Out or Doubtful.`);
+    if(bl.ev>0&&l.ev<0)fire(`leg-ev|${b.id}|${l.id}`,`Leg lost its value: ${l.label}`,`Now ${amStr(l.price)}; it was ${amStr(bl.price)} when saved.`)}
+  if(c.live)for(const l of S.legs)if(l.live&&l.market==="h2h"&&l.fair<.5&&l.ev>.03)fire(`live|${l.id}|${l.price}`,`Live value: ${l.team} ${amStr(l.price)}`,`Model ${pct(l.model)} vs ${bookName(S.book)} ${pct(l.dkFair)}.`);
+}
+
+/* ================= responsible gaming ================= */
+function coolActive(){const u=store.get("coolUntil",0);return u&&Date.now()<u}
+function weekStake(){const wk=Date.now()-7*864e5;return store.get("bets",[]).filter(b=>b.t>=wk).reduce((a,b)=>a+(+b.stake||0),0)}
+const sessionStart=Date.now();
+setInterval(()=>{const m=+store.get("session",0);if(!m)return;const mins=Math.floor((Date.now()-sessionStart)/6e4);if(mins>0&&mins%m===0){$("rgBanner").innerHTML=`You've been here ${mins} minutes. A good moment for a break. <button class="sm" onclick="this.parentNode.classList.add('hide')">OK</button>`;$("rgBanner").classList.remove("hide")}},6e4);
+
+/* ================= rendering ================= */
+const ICONS={home:"M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",builder:"M4 6h16M4 12h10M4 18h6M18 14v8M14 18h8",props:"M12 3a4 4 0 1 1 0 8a4 4 0 0 1 0-8zM4 21c1-4 4-6 8-6s7 2 8 6",radar:"M12 12l7-7M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5",intel:"M4 5h16v14H4zM8 9h8M8 13h8M8 17h5",alerts:"M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4",bets:"M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2z"};
+const NAV=[["home","Home"],["builder","Builder"],["props","Props"],["radar","Underdogs"],["intel","Intel"],["alerts","Alerts"],["bets","My Bets"]];
+document.querySelector("nav.tabs").innerHTML=NAV.map(([k,n])=>`<button data-s="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[k]}"/></svg><span>${n}</span></button>`).join("");
+function go(s){UI.screen=s;for(const b of document.querySelectorAll("nav.tabs button")){if(b.dataset.s===s)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")}for(const x of document.querySelectorAll(".screen"))x.classList.toggle("on",x.id==="s-"+s);if(location.hash!=="#"+s)try{window.history.replaceState(null,"","#"+s)}catch(e){};render();scrollTo(0,0)}
+function status(msg,ok){const b=$("statusBar");b.textContent=msg;b.classList.remove("hide");b.classList.toggle("warn",!ok)}
+
+function legRow(l,opts={}){
+  const ev=l.ev,cls=ev>=0?"pos":"neg";const inj=l.market==="prop"?(l.playerOut||l.playerQ?[{player:l.player+(l.playerOut?" out":" Q")}]:[]):l.team?teamImpact(l.team).list.filter(s=>s.impact<=-.75):[];
+  return`<div class="leg"><div><b>${esc(l.label)}</b> ${l.market==="prop"?'<span class="pill i">Prop</span>':""}${l.live?'<span class="pill r">Live</span>':""}${l.edge>.005?'<span class="pill v">Value</span>':""}${inj.length?`<span class="pill r">${esc(inj[0].player||inj[0].cat)}</span>`:""}</div><div class="odds">${amStr(l.price)}</div>
+  <div class="why">${opts.matchup!==false?esc(l.matchup)+" · ":""}model ${pct(l.model)} · <span class="${cls}">EV ${sgnPct(ev)}</span> · ${esc(l.why)}</div></div>`;
+}
+function ticket(p,i){
+  const pay10=p.D*10,evc=p.ev>=0?"pos":"neg";const w=clamp(50+p.ev*100,2,100);
+  return`<article class="card ticket" tabindex="0" data-pid="${esc(p.id)}" aria-label="Open parlay details">
+  <div class="row between"><h3>${i!=null?"#"+(i+1)+" · ":""}${p.legs.length}-leg · ${esc(TIERS[tierFor(p.legs.length)].name)}</h3><span class="num" style="font-size:24px">${p.sgp&&p.corr>1?"≈":""}${dec2am(p.D)}</span></div>
+  <div class="kpis"><div><span>Hit chance</span><b>${pct(p.P)}</b><small class="mut">${oneIn(p.P)}</small></div><div><span>$10 pays</span><b>$${pay10.toFixed(2)}</b></div><div><span>Expected value</span><b class="${evc}">${sgnPct(p.ev)}</b></div><div><span>Confidence</span><b>${p.conf}</b></div></div>
+  <div class="meter" aria-hidden="true"><i style="width:${w}%;background:${p.ev>=0?"var(--pos)":"var(--neg)"}"></i></div>
+  ${p.legs.map(l=>legRow(l)).join("")}
+  ${p.notes.length?`<p class="small warn" style="margin:8px 0 0">Correlation: ${esc([...new Set(p.notes)].join("; "))}</p>`:""}
+  ${p.inTier===false?`<p class="small mut" style="margin:6px 0 0">Hit chance is outside the ${esc(TIERS[UI.tier].name)} target range.</p>`:""}</article>`;
+}
+let PCACHE=new Map();
+function remember(list){for(const p of list)PCACHE.set(p.id,p);return list}
+function noData(el){el.innerHTML=`<div class="card"><h2>Today at a glance</h2><p>Load live odds with a free key, or explore with this week's NFL slate in sample mode.</p><div class="row"><button class="pri" data-act="sample">Try sample data</button><button data-act="settings">Add my free odds key</button></div></div>`}
+
+function renderHome(){
+  const el=$("s-home");
+  if(!S.legs.length){noData(el);return}
+  if(coolActive()){el.innerHTML=`<div class="banner warn">Cool-off is on until ${fmtTime(store.get("coolUntil"))}. Picks are hidden until then.</div>`;return}
+  const base={...filters(),window:"all",minPP:0,upsets:false,posev:false,dogs:false,exclude:[],stat:""};
+  const rows=[["safe","Safe",{...base,mk:{h2h:true,spreads:true,totals:true,prop:false}},"game lines"],["safe","Safe",{...base,mk:{h2h:false,spreads:false,totals:false,prop:true}},"player props"],["balanced","Balanced",{...base,mk:{h2h:true,spreads:true,totals:true,prop:true}},"lines and props"],["aggressive","Aggressive",{...base,mk:{h2h:true,spreads:true,totals:true,prop:true}},"lines and props"]];
+  const hasProps=S.legs.some(l=>l.market==="prop");
+  const blocks=rows.filter(r=>hasProps||r[2].mk.h2h).map(([k,n,F,what])=>[k,n,what,remember(rankParlays(TIERS[k].legs[0],k,F,3).list)]);
+  const R=radar().slice(0,4);const hot=Object.values(S.form).sort((a,b)=>b.hot-a.hot).slice(0,5);
+  const intel=S.signals.slice().sort((a,b)=>Math.abs(b.impact)-Math.abs(a.impact)||new Date(b.time)-new Date(a.time)).slice(0,5);
+  const topProps=S.legs.filter(l=>l.market==="prop"&&!l.playerOut).sort((a,b)=>b.ev-a.ev).slice(0,5);
+  const posLegs=S.legs.filter(l=>l.ev>0).length;
+  el.innerHTML=`<div class="row between"><h2>Today at ${esc(bookName(S.book))}</h2><span class="mut small">${S.games.length} games · ${posLegs} of ${S.legs.length} legs priced better than fair</span></div>
+  ${blocks.map(([k,n,what,list])=>`<div class="row between" style="margin-top:14px"><h3>${n}: top ${TIERS[k].legs[0]}-leg parlays, ${what}</h3><button class="sm" data-tier="${k}">Open in builder</button></div>
+   <div class="grid g3" style="margin-top:8px">${list.length?list.map((p,i)=>ticket(p,i)).join(""):`<div class="card mut">Not enough legs for this tier.</div>`}</div>`).join("")}
+  <div class="grid g2" style="margin-top:20px">
+   ${hasProps?`<div class="card"><div class="row between"><h3>Best-value props</h3><button class="sm" data-go="props">All props</button></div>${topProps.map(l=>legRow(l)).join("")}</div>`:""}
+   <div class="card"><div class="row between"><h3>Biggest upset alerts</h3><button class="sm" data-go="radar">Radar</button></div>${R.map(d=>`<div class="leg"><div><b>${esc(d.team)}</b> <span class="mut small">vs ${esc(nick(d.opp))}</span></div><div class="odds">${amStr(d.price)}</div><div class="why">Upset score <b class="${d.upset>=60?"pos":""}">${d.upset}</b> · ${esc(d.reasons.slice(0,2).join("; ")||"priced about right")}</div></div>`).join("")||'<p class="mut">No underdogs on the board.</p>'}</div>
+   <div class="card"><div class="row between"><h3>Hottest teams</h3></div>${hot.length?`<table><tbody>${hot.map(f=>`<tr><td>${esc(f.team)}</td><td class="r">${esc(f.rec)}</td><td class="r">${esc(f.streak)}</td><td class="r"><b>${f.hot}</b></td></tr>`).join("")}</tbody></table>`:'<p class="mut">Standings not loaded.</p>'}</div>
+   <div class="card"><div class="row between"><h3>Breaking intel</h3><button class="sm" data-go="intel">Feed</button></div><ul class="feed">${intel.map(signalItem).join("")}</ul></div>
+  </div>`;
+}
+function renderBuilder(){
+  for(const b of document.querySelectorAll("#tiers button"))b.setAttribute("aria-pressed",b.dataset.t===UI.tier);
+  const t=TIERS[UI.tier];$("legCount").value=UI.legs;$("legCountOut").textContent=UI.legs;
+  $("tierNote").textContent=`${t.name}: ${t.legs[0]}–${t.legs[1]} legs, target hit ${UI.tier==="custom"?"any":pct(t.hit[0],1).replace(".0","")+"–"+pct(t.hit[1],1).replace(".0","")}, ${t.pay}`;
+  const F=filters();const act=[];if(F.window!=="all")act.push(F.window==="live"?"live":`next ${F.window}h`);if(!F.mk.h2h||!F.mk.spreads||!F.mk.totals||!F.mk.prop)act.push("bet types");if(F.stat)act.push(F.stat);if(F.sgp)act.push("same-game");if(F.dogs)act.push("dogs only");if(F.upsets)act.push("upset pick");if(F.exclude.length)act.push(`${F.exclude.length} excluded`);if(F.posev)act.push("+edge only");$("filterSummary").textContent=act.join(" · ");
+  const L=$("parlayList");
+  if(!S.legs.length){L.innerHTML=`<div class="card empty">Load odds first (Refresh, or sample data in Settings).</div>`;return}
+  if(coolActive()){L.innerHTML=`<div class="banner warn">Cool-off is on. Picks are hidden.</div>`;return}
+  const {pool,list}=rankParlays(UI.legs,UI.tier,F,12);remember(list);
+  $("poolNote").textContent=`${pool.length} legs at ${bookName(S.book)} pass your filters`;
+  const strong=.6**UI.legs;
+  L.innerHTML=`<div class="banner" style="grid-column:1/-1">Plain odds: even if every leg were a strong 60% pick, a ${UI.legs}-leg parlay would hit ${pct(strong)} of the time, ${oneIn(strong)}.</div>`+(list.length?list.map((p,i)=>ticket(p,i)).join(""):`<div class="card empty">No ${UI.legs}-leg parlays fit these filters. Loosen a filter or allow same-game legs.</div>`);
+}
+function renderProps(){
+  const T=$("propTable");const all=S.legs.filter(l=>l.market==="prop");
+  if(!all.length){T.innerHTML=`<tbody><tr><td class="mut">${S.legs.length?`No player props at ${esc(bookName(S.book))} in this data. Props come from SportsGameOdds: add its free key in Settings.`:"Load odds first."}</td></tr></tbody>`;$("propNote").textContent="";return}
+  const q=norm($("p-q").value),g=$("p-stat").value,so=$("p-sort").value;
+  const L=all.filter(l=>(!q||norm(l.player+" "+l.matchup).includes(q))&&(!g||statGroup(l.stat)===g)).sort(so==="p"?(a,b)=>b.model-a.model:so==="edge"?(a,b)=>b.edge-a.edge:(a,b)=>b.ev-a.ev).slice(0,300);
+  $("propNote").textContent=`${all.length} props at ${bookName(S.book)}`;
+  T.innerHTML=`<thead><tr><th>Prop</th><th>Game</th><th class="r">${esc(bookName(S.book))}</th><th class="r">Fair</th><th class="r">Model</th><th class="r">EV</th><th>Best elsewhere</th><th>Notes</th></tr></thead><tbody>${L.map(l=>`<tr><td><b>${esc(l.label)}</b></td><td>${esc(nick(l.away))} @ ${esc(nick(l.home))}</td><td class="r">${amStr(l.price)}</td><td class="r">${pct(l.fair)}</td><td class="r">${pct(l.model)}</td><td class="r ${l.ev>=0?"pos":"neg"}">${sgnPct(l.ev)}</td><td>${l.best?`${amStr(l.best.price)} ${esc(bookName(l.best.book))}`:"–"}</td><td>${l.playerOut?'<span class="pill r">Listed out</span>':l.playerQ?'<span class="pill c">Questionable</span>':""}${l.books?`<span class="tiny mut">${l.books} books</span>`:`<span class="tiny mut">${l.src==="consensus"?"consensus":"one book"}</span>`}</td></tr>`).join("")}</tbody>`;
+}
+function signalItem(s){const c=s.impact>0?"pos":s.impact<=-1.5?"neg":s.impact<0?"warn":"mut";
+  return`<li><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div class="imp ${c}">${s.impact>0?"+":""}${s.impact}</div><div><div><b>${esc(s.team)}</b>${s.player?" · "+esc(s.player):""} <span class="pill ${s.verified?"i":"c"}">${s.verified?"Verified":"Reported"}</span><span class="pill">${esc(s.cat)}</span></div><div class="small">${esc(s.summary)}</div><div class="tiny mut">${esc(s.src||"")} · ${ago(s.time)}${s.url&&/^https:/.test(s.url)?` · <a href="${esc(s.url)}" target="_blank" rel="noopener">source</a>`:""}</div></div></div></li>`}
+function renderIntel(){
+  const cats=[...new Set(S.signals.map(s=>s.cat))];const sel=$("i-cat");const cur=sel.value;sel.innerHTML=`<option value="">All categories</option>`+cats.map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("");
+  const q=norm($("i-team").value),mi=+$("i-impact").value,v=$("i-ver").value,cat=sel.value;
+  const L=S.signals.filter(s=>(!q||norm(s.team+" "+s.player).includes(q))&&Math.abs(s.impact)>=mi&&(v==="all"||(v==="v")===s.verified)&&(!cat||s.cat===cat)).sort((a,b)=>new Date(b.time)-new Date(a.time));
+  $("feed").innerHTML=L.map(signalItem).join("")||`<li class="empty">No intel yet. Load odds to pull injuries and news.</li>`;
+}
+function renderRadar(){
+  const R=radar();
+  $("radarList").innerHTML=R.map(d=>`<div class="card"><div class="row between"><h3>${esc(d.team)} <span class="mut small">${d.team===d.home?"vs":"@"} ${esc(nick(d.opp))}</span></h3><span class="odds">${amStr(d.price)}</span></div>
+   <div class="row" style="margin:8px 0"><span class="big ${d.upset>=65?"pos":d.upset<45?"mut":""}">${d.upset}</span><div class="mut small">upset score<br>${fmtTime(d.time)}</div><span class="grow" style="flex:1"></span>${spark(d)}</div>
+   <div class="meter" aria-hidden="true"><i style="width:${d.upset}%;background:${d.upset>=65?"var(--pos)":d.upset>=50?"var(--warn)":"var(--mut)"}"></i></div>
+   <p class="small" style="margin:8px 0 0">Wins ${oneIn(d.model)} by the model. ${esc(d.reasons.join("; ")||"Priced about right.")}</p></div>`).join("")||`<div class="card empty">No underdogs loaded.</div>`;
+  const F=Object.values(S.form).sort((a,b)=>b.hot-a.hot);
+  $("formTable").innerHTML=F.length?`<thead><tr><th>Team</th><th class="r">Record</th><th class="r">Streak</th><th class="r">Pts/game diff</th><th class="r">Hot score</th></tr></thead><tbody>${F.map(f=>`<tr><td>${esc(f.team)}</td><td class="r">${esc(f.rec)}</td><td class="r">${esc(f.streak||"–")}</td><td class="r">${f.diffpg==null?"–":(f.diffpg>0?"+":"")+f.diffpg.toFixed(1)}</td><td class="r"><b>${f.hot}</b></td></tr>`).join("")}</tbody>`:`<tbody><tr><td class="mut">Standings load with live data.</td></tr></tbody>`;
+}
+function renderAlerts(){
+  const c=alertCfg();$("a-upset").checked=c.upset;$("a-upsetT").value=c.upsetT;$("a-inj").checked=c.inj;$("a-watch").value=c.watch;$("a-move").checked=c.move;$("a-moveT").value=c.moveT;$("a-leg").checked=c.leg;$("a-live").checked=c.live;
+  $("notifyState").textContent=!("Notification" in window)?"Not supported in this browser.":Notification.permission==="granted"?"Notifications are on.":Notification.permission==="denied"?"Blocked in browser settings.":"";
+  const log=store.get("alertLog",[]);$("alertLog").innerHTML=log.map(a=>`<li><b>${esc(a.title)}</b><div class="small">${esc(a.body)}</div><div class="tiny mut">${ago(a.t)}</div></li>`).join("")||`<li class="mut">No alerts yet.</li>`;
+}
+function renderBets(){
+  const B=store.get("bets",[]);const settled=B.filter(b=>b.result!=="pending");const staked=settled.reduce((a,b)=>a+(+b.stake||0),0);
+  const ret=settled.reduce((a,b)=>a+(b.result==="won"?b.stake*b.D:b.result==="push"?+b.stake:0),0);const wins=settled.filter(b=>b.result==="won").length;const exp=settled.reduce((a,b)=>a+b.P,0);
+  $("betStats").innerHTML=`<div class="kpis"><div><span>Saved</span><b>${B.length}</b></div><div><span>Settled</span><b>${settled.length}</b></div><div><span>Won</span><b>${wins}</b></div><div><span>Model expected wins</span><b>${exp.toFixed(1)}</b></div><div><span>Staked</span><b>$${staked.toFixed(2)}</b></div><div><span>ROI</span><b class="${ret-staked>=0?"pos":"neg"}">${staked?sgnPct((ret-staked)/staked):"–"}</b></div><div><span>This week</span><b>$${weekStake().toFixed(2)}${store.get("budget")?` / $${store.get("budget")}`:""}</b></div></div><p class="mut small" style="margin:0">Model accuracy: compare "Won" with "Model expected wins". Over a few dozen parlays they should land close together if the hit chances are honest.</p>`;
+  $("betList").innerHTML=B.map(b=>`<div class="card"><div class="row between"><h3>${b.legs.length}-leg · ${dec2am(b.D)}${b.book?` · ${esc(bookName(b.book))}`:""}</h3><span class="pill ${b.result==="won"?"v":b.result==="lost"?"r":b.result==="push"?"":"c"}">${b.result}</span></div><div class="small mut">${new Date(b.t).toLocaleDateString()} · $${(+b.stake).toFixed(2)} stake · hit chance ${pct(b.P)} · EV ${sgnPct(b.ev)}</div>${b.legs.map(l=>`<div class="leg"><div>${esc(l.label)}</div><div class="odds">${amStr(l.price)}</div></div>`).join("")}<div class="row">${["won","lost","push","pending"].map(r=>`<button class="sm" data-res="${r}" data-bid="${b.id}">${r[0].toUpperCase()+r.slice(1)}</button>`).join("")}<button class="sm" data-del="${b.id}">Delete</button></div></div>`).join("")||`<div class="card empty">Save a parlay from its detail view to track it here.</div>`;
+}
+function render(){
+  const b=$("modeBadge");b.className="badge "+(S.mode||"");b.textContent=S.mode==="live"?`Live · ${S.updated?new Date(S.updated).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):""}`:S.mode==="sample"?"Sample data":"No data";
+  ({home:renderHome,builder:renderBuilder,props:renderProps,radar:renderRadar,intel:renderIntel,alerts:renderAlerts,bets:renderBets})[UI.screen]();
+}
+
+/* ---- parlay detail ---- */
+let CUR=null;
+function openDetail(p){
+  if(!p)return;CUR=p;$("dTitle").textContent=`${p.legs.length}-leg parlay · ${dec2am(p.D)} at ${bookName(p.book)}`;
+  const ins=p.legs.map(l=>{if(l.market==="prop")return playerSignals(l.player).slice(0,2);const list=[...teamImpact(l.team||l.home).list,...(l.opp?teamImpact(l.opp).list:l.market==="totals"?teamImpact(l.away).list:[])].filter(s=>s.impact);return list.slice(0,3)});
+  const url=bookURL(p.book);
+  $("dBody").innerHTML=`<div class="kpis"><div><span>True hit chance</span><b>${pct(p.P)}</b><small class="mut">${oneIn(p.P)}</small></div><div><span>Payout</span><b>${dec2am(p.D)}</b><small class="mut">$10 returns $${(p.D*10).toFixed(2)}</small></div><div><span>Expected value</span><b class="${p.ev>=0?"pos":"neg"}">${sgnPct(p.ev)}</b><small class="mut">per $1, long run</small></div><div><span>Confidence</span><b>${p.conf}/100</b></div></div>
+  <p class="small">${p.ev>=0?`The legs are priced better than the market's fair odds, so this parlay has a small long-run edge. It still loses ${pct(1-p.P,0)} of the time.`:`The book's margin outweighs the edges here, so this parlay loses money over time. It hits ${oneIn(p.P)}.`} Market-only hit chance (no intel adjustments): ${pct(p.Pfair)}.</p>
+  ${p.notes.length?`<div class="banner warn small">Correlation: ${esc([...new Set(p.notes)].join("; "))}. Hit chance adjusted by ×${p.corr.toFixed(2)}.${p.sgp&&p.corr>1?` Books price this into same-game parlays, so the payout shown is an estimate (${dec2am(p.D)}, not the ${dec2am(p.Dlist)} you would get multiplying the legs); check the real price at checkout.`:""}</div>`:""}
+  ${p.legs.some(l=>l.market==="prop")&&p.legs.filter((l,i,a)=>a.findIndex(x=>x.game===l.game)!==i).length?`<p class="small mut">Same-game parlays with props are often priced by the book with its own correlation boost or cut; the price you see at checkout may differ.</p>`:""}
+  <div class="scroll"><table class="stack"><thead><tr><th>Leg</th><th class="r">${esc(bookName(p.book))}</th><th class="r">Fair</th><th class="r">Model</th><th class="r">Edge</th><th class="r">EV</th><th class="r">Conf.</th><th>Best elsewhere</th><th>Move</th></tr></thead><tbody>
+  ${p.legs.map(l=>`<tr><td><b>${esc(l.label)}</b><div class="tiny mut">${esc(l.matchup)} · ${fmtTime(l.time)}</div></td><td class="r">${amStr(l.price)}</td><td class="r">${pct(l.fair)}</td><td class="r">${pct(l.model)}</td><td class="r ${l.edge>=0?"pos":"neg"}">${sgnPct(l.edge)}</td><td class="r ${l.ev>=0?"pos":"neg"}">${sgnPct(l.ev)}</td><td class="r">${l.conf}</td><td>${l.best&&l.best.price>l.price?`${amStr(l.best.price)} ${esc(bookName(l.best.book))}`:"–"}</td><td>${spark(l,70,20)}</td></tr>`).join("")}</tbody></table></div>
+  <h3 style="margin-top:16px">Why each leg</h3>
+  ${p.legs.map((l,i)=>`<div class="leg"><div><b>${esc(l.label)}</b></div><div><button class="sm" data-swap="${esc(l.id)}">Swap leg</button></div><div class="why">${esc(l.why)}${ins[i].length?`<br>${ins[i].map(s=>`<span class="${s.impact<0?"neg":"pos"}">${esc(String(s.team).split(" ").pop())}: ${esc(s.player||s.cat)} ${s.impact>0?"+":""}${s.impact}${s.verified?"":" (reported)"}</span>`).join(" · ")}`:""}</div></div>`).join("")}
+  <div class="row" style="margin-top:16px">${url?`<a href="${esc(url)}" target="_blank" rel="noopener" style="background:var(--acc);color:#111;padding:11px 16px;border-radius:10px;text-decoration:none;font-weight:600">Open ${esc(bookName(p.book))}</a>`:""}<button id="d-copy">Copy legs</button><label class="field" style="flex-direction:row;display:flex;align-items:center;gap:6px">Stake $<input id="d-stake" type="number" min="0" step="1" value="5" style="width:90px"></label><button id="d-save">Save to My Bets</button></div>
+  <p class="tiny mut">Sportsbooks have no public bet-slip links, so the button opens ${esc(bookName(p.book))}; add these legs there. Prices can change before you place the bet.</p>
+  <div id="d-confirm" class="banner warn hide"></div>`;
+  $("d-copy").onclick=()=>{navigator.clipboard?.writeText(p.legs.map(l=>`${l.label} (${amStr(l.price)}) — ${l.matchup}`).join("\n")).then(()=>toast("Legs copied"),()=>toast("Couldn't copy"))};
+  $("d-save").onclick=()=>{const stake=+$("d-stake").value||0;const bud=+store.get("budget",0);
+    const save=()=>{const B=store.get("bets",[]);B.unshift({id:Date.now().toString(36),t:Date.now(),stake,P:p.P,D:p.D,ev:p.ev,book:p.book,result:"pending",legs:p.legs.map(l=>({id:l.id,label:l.label,price:l.price,ev:l.ev}))});store.set("bets",B);toast("Saved to My Bets");$("d-confirm").classList.add("hide")};
+    if(bud&&weekStake()+stake>bud){const c=$("d-confirm");c.innerHTML=`This stake puts you over your $${bud} weekly budget ($${weekStake().toFixed(2)} so far). <button class="sm" id="d-over">Save anyway</button> <button class="sm" id="d-cancel">Cancel</button>`;c.classList.remove("hide");$("d-over").onclick=save;$("d-cancel").onclick=()=>c.classList.add("hide");return}
+    save()};
+  if(!$("detail").open)$("detail").showModal();
+}
+function swapLeg(id){
+  if(!CUR)return;const F=filters();const keep=CUR.legs.filter(l=>l.id!==id);
+  const cand=S.legs.filter(l=>legOK(l,F)&&!CUR.legs.includes(l)&&(F.sgp?!keep.some(k=>corr(k,l).block):!keep.some(k=>k.game===l.game))).sort((a,b)=>b.score-a.score);
+  if(!cand.length){toast("No other leg fits your filters.");return}
+  const skip=(CUR.skips||{})[id]||0;const pick=cand[Math.min(skip,cand.length-1)];
+  const np=finish([...keep,pick]);np.skips={...(CUR.skips||{}),[pick.id]:skip+1};remember([np]);openDetail(np);
+}
+
+/* ================= wiring ================= */
+$("sport").innerHTML=SPORTS.map(s=>`<option value="${s.key}">${s.name}</option>`).join("");$("sport").value=S.sport;
+fillBookSelect();
+$("sport").onchange=()=>{S.sport=$("sport").value;store.set("sport",S.sport);if(store.get("sgoKey")||store.get("key"))loadLive();else{S.legs=[];S.events=[];S.signals=[];S.mode=null;status(S.sport==="americanfootball_nfl"?"Pick sample data or add a free odds key.":"Sample data covers the NFL only. Add a free odds key in Settings for this sport.");render()}};
+$("book").onchange=()=>{S.book=$("book").value;store.set("book",S.book);if(S.events.length){compute();render();toast(`Building parlays for ${bookName(S.book)}`)}};
+$("refresh").onclick=()=>S.mode==="sample"&&!store.get("sgoKey")&&!store.get("key")?loadSample():loadLive();
+$("tiers").innerHTML=Object.entries(TIERS).map(([k,t])=>`<button data-t="${k}">${t.name}</button>`).join("");
+$("tiers").onclick=e=>{const b=e.target.closest("button");if(!b)return;UI.tier=b.dataset.t;store.set("tier",UI.tier);const r=TIERS[UI.tier].legs;if(UI.legs<r[0]||UI.legs>r[1])UI.legs=r[0];store.set("legsN",UI.legs);render()};
+$("legCount").oninput=e=>{UI.legs=+e.target.value;$("legCountOut").textContent=UI.legs;if(UI.tier!=="custom")UI.tier=tierFor(UI.legs);store.set("legsN",UI.legs);store.set("tier",UI.tier);clearTimeout(UI.t);UI.t=setTimeout(render,120)};
+const FILTER_IDS=["f-window","f-minodds","f-maxodds","f-minp","f-minpp","f-stat","f-exclude","f-h2h","f-spreads","f-totals","f-props","f-sgp","f-dogs","f-upsets","f-avoid","f-posev"];
+function getFilterState(){const o={};for(const id of FILTER_IDS){const el=$(id);o[id]=el.type==="checkbox"?el.checked:el.value}return o}
+function setFilterState(o){for(const id of FILTER_IDS){if(!(id in o))continue;const el=$(id);if(el.type==="checkbox")el.checked=o[id];else el.value=o[id]}}
+setFilterState(store.get("filters",{}));
+for(const id of FILTER_IDS)$(id).addEventListener("change",()=>{store.set("filters",getFilterState());render()});
+function loadPresets(){const P=store.get("presets",{});$("presets").innerHTML=`<option value="">Load a preset…</option>`+Object.keys(P).map(n=>`<option>${esc(n)}</option>`).join("")}
+loadPresets();
+$("savePreset").onclick=()=>{const n=$("presetName").value.trim();if(!n){toast("Name the preset first");return}const P=store.get("presets",{});P[n]={f:getFilterState(),tier:UI.tier,legs:UI.legs,sport:S.sport,book:S.book};store.set("presets",P);loadPresets();toast(`Saved “${n}”`)};
+$("presets").onchange=e=>{const P=store.get("presets",{})[e.target.value];if(!P)return;setFilterState(P.f);store.set("filters",P.f);UI.tier=P.tier;UI.legs=P.legs;if(P.book&&P.book!==S.book){S.book=P.book;store.set("book",S.book);if(S.events.length)compute()}render();toast(`Loaded “${e.target.value}”`)};
+for(const id of ["i-team","i-impact","i-ver","i-cat"])$(id).addEventListener("input",renderIntel);
+for(const id of ["p-q","p-stat","p-sort"])$(id).addEventListener("input",renderProps);
+const saveAlerts=()=>{store.set("alerts",{upset:$("a-upset").checked,upsetT:+$("a-upsetT").value,inj:$("a-inj").checked,watch:$("a-watch").value,move:$("a-move").checked,moveT:+$("a-moveT").value,leg:$("a-leg").checked,live:$("a-live").checked});checkAlerts();renderAlerts()};
+for(const id of ["a-upset","a-upsetT","a-inj","a-watch","a-move","a-moveT","a-leg","a-live"])$(id).addEventListener("change",saveAlerts);
+$("a-notify").onclick=async()=>{if(!("Notification" in window))return;try{await Notification.requestPermission()}catch(e){}renderAlerts()};
+$("clearAlerts").onclick=()=>{store.set("alertLog",[]);renderAlerts()};
+document.querySelector("nav.tabs").onclick=e=>{const b=e.target.closest("button");if(b)go(b.dataset.s)};
+document.addEventListener("click",e=>{
+  const t=e.target;
+  const tk=t.closest(".ticket");if(tk&&!t.closest("button")){openDetail(PCACHE.get(tk.dataset.pid));return}
+  const sw=t.closest("[data-swap]");if(sw){swapLeg(sw.dataset.swap);return}
+  const tr=t.closest("[data-tier]");if(tr){UI.tier=tr.dataset.tier;UI.legs=TIERS[UI.tier].legs[0];go("builder");return}
+  const g=t.closest("[data-go]");if(g){go(g.dataset.go);return}
+  const a=t.closest("[data-act]");if(a){a.dataset.act==="sample"?loadSample():openSettings();return}
+  const cl=t.closest("[data-close]");if(cl){cl.closest("dialog").close();return}
+  const rs=t.closest("[data-res]");if(rs){const B=store.get("bets",[]);const b=B.find(x=>x.id===rs.dataset.bid);if(b){b.result=rs.dataset.res;store.set("bets",B);renderBets()}return}
+  const dl=t.closest("[data-del]");if(dl){store.set("bets",store.get("bets",[]).filter(x=>x.id!==dl.dataset.del));renderBets();return}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList?.contains("ticket"))openDetail(PCACHE.get(e.target.dataset.pid))});
+$("detail").addEventListener("close",()=>{if(UI.screen!=="bets")render()});
+addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(NAV.some(n=>n[0]===h)&&h!==UI.screen)go(h)});
+
+/* settings */
+function openSettings(msg){$("k-key").value=store.get("key","");$("k-sgo").value=store.get("sgoKey","");$("k-pin").checked=store.get("pin",true);$("k-auto").value=store.get("auto",0);$("k-rumor").checked=store.get("rumor",false);$("k-theme").value=store.get("theme","dark");$("k-budget").value=store.get("budget","");$("k-session").value=store.get("session",0);$("k-cool").value="0";
+  const u=usage();$("usage").textContent=`This month: ${u.sgo} of 2,500 SportsGameOdds games used${u.oa!=null?`; ${u.oa} Odds API credits left`:""}.`;
+  $("coolState").textContent=coolActive()?`Cool-off active until ${fmtTime(store.get("coolUntil"))}. It can't be turned off early.`:"";if(msg)toast(msg);$("settings").showModal()}
+$("openSettings").onclick=()=>openSettings();
+const saveSettings=()=>{store.set("key",$("k-key").value.trim());store.set("sgoKey",$("k-sgo").value.trim());store.set("pin",$("k-pin").checked);store.set("auto",+$("k-auto").value);store.set("rumor",$("k-rumor").checked);store.set("theme",$("k-theme").value);store.set("budget",+$("k-budget").value||0);store.set("session",+$("k-session").value);
+  const cd=+$("k-cool").value;if(cd&&!coolActive()){store.set("coolUntil",Date.now()+cd*864e5);toast(`Cool-off on for ${cd} day${cd>1?"s":""}`)}
+  document.documentElement.dataset.theme=store.get("theme","dark");setAuto();if(S.events.length){compute();render()}};
+for(const id of ["k-pin","k-auto","k-rumor","k-theme","k-budget","k-session","k-cool","k-key","k-sgo"])$(id).addEventListener("change",saveSettings);
+$("k-live").onclick=()=>{saveSettings();$("settings").close();loadLive()};
+$("k-sample").onclick=()=>{$("settings").close();loadSample()};
+let autoT=null;function setAuto(){clearInterval(autoT);const s=+store.get("auto",0);if(s&&(store.get("key")||store.get("sgoKey")))autoT=setInterval(()=>{if(!document.hidden)loadLive()},s*1000)}
+document.documentElement.dataset.theme=store.get("theme","dark");
+
+/* age and location gate */
+$("g-state").innerHTML=`<option value="">Choose…</option>`+[...DK_STATES,"Another state"].map(s=>`<option>${s}</option>`).join("");
+function gate(){const g=store.get("gate");if(g&&g.ok)return start();$("gate").showModal()}
+$("gate").addEventListener("cancel",e=>e.preventDefault());
+$("g-ok").onclick=()=>{const age=$("g-age").checked,st=$("g-state").value;
+  if(!age){$("g-msg").textContent="You need to be 21 or older to use this app.";return}
+  if(!st){$("g-msg").textContent="Choose the state you're in.";return}
+  if(st==="Another state"){$("g-msg").textContent="Online sports betting isn't legal where you are, so picks are unavailable. If you're travelling, come back when you're in a legal state.";return}
+  store.set("gate",{ok:true,state:st,t:Date.now()});$("gate").close();start()};
+function start(){setAuto();const h=location.hash.slice(1);go(NAV.some(n=>n[0]===h)?h:"home");if(store.get("sgoKey")||store.get("key"))loadLive();}
+gate();
+}
+</script>
+</body>
+</html>
