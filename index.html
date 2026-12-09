@@ -576,8 +576,9 @@ function usage(){return store.get("usage_"+month(),{sgo:0,oa:null})}
 function addUsage(k,v){const u=usage();if(k==="sgo")u.sgo+=v;else u.oa=v;store.set("usage_"+month(),u)}
 async function loadSGO(key){
   let all=[],cursor=null,pages=0;
-  do{const q=new URLSearchParams({leagueID:sp().sgo,oddsAvailable:"true",finalized:"false",limit:"50"});if(cursor)q.set("cursor",cursor);
+  do{const q=new URLSearchParams({leagueID:sp().sgo,oddsAvailable:"true",finalized:"false",limit:"50",startsBefore:new Date(Date.now()+(sp().sgo==="NFL"||sp().sgo==="NCAAF"?8:3)*864e5).toISOString()});if(cursor)q.set("cursor",cursor);
     const {j}=await getJSON(`https://api.sportsgameodds.com/v2/events?${q}`,{headers:{"x-api-key":key}});
+    if(j.notice)S.sgoNotice=String(j.notice);
     all=all.concat(j.data||[]);cursor=j.nextCursor;pages++;}while(cursor&&pages<3);
   addUsage("sgo",all.length);
   return fromSGO(all);
@@ -587,6 +588,23 @@ async function loadOA(key){
   const {j,h}=await getJSON(`https://api.the-odds-api.com/v4/sports/${S.sport}/odds/?apiKey=${encodeURIComponent(key)}&regions=${regions}&markets=h2h,spreads,totals&oddsFormat=american`);
   const left=h.get("x-requests-remaining");if(left)addUsage("oa",+left);
   return fromOddsAPI(j);
+}
+// Free backup: ESPN's scoreboard carries DraftKings moneyline, spread and total (no props, one book).
+const ymd=t=>t.getFullYear()+String(t.getMonth()+1).padStart(2,"0")+String(t.getDate()).padStart(2,"0");
+async function loadESPNOdds(){
+  const out=[];
+  for(let d=0;d<3;d++){const {j}=await getJSON(`https://site.api.espn.com/apis/site/v2/sports/${sp().espn}/scoreboard?dates=${ymd(new Date(Date.now()+d*864e5))}${sp().espn.includes("college")?"&limit=300":""}`);
+    for(const e of j.events||[]){const c=e.competitions?.[0];const o=c?.odds?.[0];if(!o||e.status?.type?.state==="post"||out.some(x=>x.id==="espn:"+e.id))continue;
+      const H=c.competitors.find(x=>x.homeAway==="home")?.team?.displayName,A=c.competitors.find(x=>x.homeAway==="away")?.team?.displayName;if(!H||!A)continue;
+      const num=x=>{const v=parseFloat(String(x??"").replace(/^[ou]/,""));return Number.isFinite(v)?v:undefined};
+      const pr=x=>{const v=Math.round(parseFloat(x));return Number.isFinite(v)&&Math.abs(v)>=100?v:null};
+      const mk=[];const ml=[[H,pr(o.moneyline?.home?.close?.odds)],[A,pr(o.moneyline?.away?.close?.odds)]].filter(x=>x[1]!=null);
+      if(ml.length===2)mk.push({key:"h2h",outcomes:ml.map(([name,price])=>({name,price}))});
+      const sh=o.pointSpread?.home?.close,sa=o.pointSpread?.away?.close;if(pr(sh?.odds)!=null&&pr(sa?.odds)!=null&&num(sh.line)!=null&&num(sa.line)!=null)mk.push({key:"spreads",outcomes:[{name:H,price:pr(sh.odds),point:num(sh.line)},{name:A,price:pr(sa.odds),point:num(sa.line)}]});
+      const ov=o.total?.over?.close,un=o.total?.under?.close;if(pr(ov?.odds)!=null&&pr(un?.odds)!=null&&num(ov.line)!=null)mk.push({key:"totals",outcomes:[{name:"Over",price:pr(ov.odds),point:num(ov.line)},{name:"Under",price:pr(un.odds),point:num(un.line)??num(ov.line)}]});
+      if(!mk.length)continue;
+      out.push({id:"espn:"+e.id,home_team:H,away_team:A,commence_time:e.date,bookmakers:[{key:"draftkings",markets:mk}],meta:{},fair:{}})}}
+  return out;
 }
 /* ---- cache: the odds APIs are only called by Refresh, a sport with no saved odds, or auto-refresh ----
    Filters, tiers, book changes, screens and reopening the app all reuse the last download. */
@@ -606,17 +624,20 @@ async function loadLive(force){
   if(!force&&S.mode==="live"&&gap<MIN_GAP&&Date.now()-forceArm>8000){forceArm=Date.now();toast(`These odds are ${Math.round(gap)} min old and the free feed only updates every ${MIN_GAP} min. Tap Refresh again within a few seconds to spend a request anyway.`);return}
   forceArm=0;
   status("Loading odds…");
-  const errs=[];let evs=[];
+  const errs=[];let evs=[];S.sgoNotice=null;
   const [a,b]=await Promise.allSettled([sk?loadSGO(sk):Promise.resolve([]),ok?loadOA(ok):Promise.resolve([])]);
   const counts=[];
   for(const [r,name,used] of [[a,"SportsGameOdds",sk],[b,"The Odds API",ok]]){if(!used)continue;if(r.status==="fulfilled"){counts.push(`${name}: ${r.value.length} games`);evs=mergeEvents(evs,r.value)}else{const e=r.reason;errs.push(`${name}: ${e.status===401||e.status===403?"key rejected":e.status===429?"out of free requests":e.status?"error "+e.status:"couldn't connect"}`)}}
-  if(!evs.length){const nx=await nextGames().catch(()=>"");status(`No ${sp().name} games with odds posted right now (${counts.concat(errs).join(", ")}).${nx?" "+nx:""} Books usually post lines the day before.`);render();return}
+  if(S.sgoNotice)errs.push("SportsGameOdds says: "+S.sgoNotice);
+  let backup=false;
+  if(!evs.length){const e2=await loadESPNOdds().catch(()=>[]);if(e2.length){evs=e2;backup=true;counts.push(`ESPN backup: ${e2.length} games, DraftKings main lines only`)}}
+  if(!evs.length){const nx=await nextGames().catch(()=>"");status(`No ${sp().name} games with odds posted right now (${counts.concat(errs).join(", ")}).${nx?" "+nx:""}`);render();return}
   S.events=evs;S.mode="live";S.signals=[];S.form={};
   status("Loading injuries, news and standings…");
   const lg=sp().web;await Promise.allSettled([loadInjuries(lg),loadNews(lg,evs),loadStandings()]);
   S.updated=new Date().toISOString();compute();recordSnapshots();compute();checkAlerts();saveCache();
   const u=usage();
-  status(`Updated ${new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}. ${S.games.length} games at ${bookName(S.book)}, ${S.legs.filter(l=>l.market==="prop").length} props, ${S.books.length} books compared.${sk?` SportsGameOdds: ${u.sgo} of 2,500 games used this month.`:""}${u.oa!=null&&ok?` Odds API: ${u.oa} credits left.`:""}${counts.length>1?" ("+counts.join(", ")+")":""}${errs.length?" "+errs.join(". ")+".":""}`,!errs.length);
+  status(`Updated ${new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}. ${S.games.length} games at ${bookName(S.book)}, ${S.legs.filter(l=>l.market==="prop").length} props, ${S.books.length} books compared.${sk?` SportsGameOdds: ${u.sgo} of 2,500 games used this month.`:""}${u.oa!=null&&ok?` Odds API: ${u.oa} credits left.`:""}${counts.length>1||backup?" ("+counts.join(", ")+")":""}${errs.length?" "+errs.join(". ")+".":""}`,!errs.length);
   render();
 }
 // When a sport has no odds, look up its next scheduled games on ESPN so the empty screen explains itself.
