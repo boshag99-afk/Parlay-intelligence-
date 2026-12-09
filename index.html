@@ -297,8 +297,8 @@ let UI={tier:store.get("tier","safe"),legs:store.get("legsN",3),screen:"home"};
 /* ================= normalising providers =================
  Every source becomes: {id, home_team, away_team, commence_time, bookmakers:[{key, markets:[{key, outcomes:[{name,price,point}]}]}], meta:{marketKey:{player,stat,team}}, fair:{"marketKey|outcome|point":prob}}
  Market keys: h2h, spreads, totals, and prop|<statID>|<playerID> for player props. */
-function fromOddsAPI(list){return list.map(ev=>({id:"oa:"+ev.id,home_team:ev.home_team,away_team:ev.away_team,commence_time:ev.commence_time,bookmakers:ev.bookmakers.map(b=>({key:bookKey(b.key),markets:b.markets})),meta:{},fair:{}}))}
-function playerName(ev,id){const p=ev.players?.[id];if(p?.name)return p.name;if(p?.names?.display)return p.names.display;if(p?.firstName)return`${p.firstName} ${p.lastName||""}`.trim();const parts=String(id).split("_");const keep=parts.length>2&&/^\d+$/.test(parts[parts.length-2])?parts.slice(0,-2):parts.slice(0,-1);return keep.map(w=>w.charAt(0)+w.slice(1).toLowerCase()).join(" ")}
+function fromOddsAPI(list){return list.map(ev=>({id:"oa:"+ev.id,home_team:ev.home_team,away_team:ev.away_team,commence_time:ev.commence_time,bookmakers:(ev.bookmakers||[]).map(b=>({key:bookKey(b.key),markets:(b.markets||[]).map(m=>({key:m.key,outcomes:(m.outcomes||[]).filter(o=>Number.isFinite(+o.price)&&Math.abs(+o.price)>=100).map(o=>({...o,price:Math.round(+o.price)}))}))})),meta:{},fair:{}}))}
+function playerName(ev,id){const p=ev.players?.[id];if(typeof p?.name==="string")return p.name;if(p?.name&&typeof p.name==="object")return p.name.display||p.name.long||[p.name.first,p.name.last].filter(Boolean).join(" ")||String(id);if(p?.names?.display)return p.names.display;if(p?.firstName)return`${p.firstName} ${p.lastName||""}`.trim();const parts=String(id).split("_");const keep=parts.length>2&&/^\d+$/.test(parts[parts.length-2])?parts.slice(0,-2):parts.slice(0,-1);return keep.map(w=>w.charAt(0)+w.slice(1).toLowerCase()).join(" ")}
 function playerTeam(ev,id,home,away){const p=ev.players?.[id];const tid=p?.teamID;if(!tid)return null;if(tid===ev.teams?.home?.teamID)return home;if(tid===ev.teams?.away?.teamID)return away;return null}
 function fromSGO(list){
   const out=[];
@@ -321,7 +321,7 @@ function fromSGO(list){
         let point=bt==="sp"?+(bm.spread??odd.bookSpread):bt==="ou"?+(bm.overUnder??odd.bookOverUnder):undefined;
         if(Number.isNaN(point))point=undefined;
         if((bt==="sp"||bt==="ou")&&point===undefined)continue;
-        put(bk,mkey,{name,price:Math.round(+bm.odds),point});
+        const pr=Math.round(parseFloat(bm.odds));if(!Number.isFinite(pr)||pr===0||Math.abs(pr)<100)continue;put(bk,mkey,{name,price:pr,point});
       }
     }
     E.bookmakers=Object.values(books).map(b=>({key:b.key,markets:Object.entries(b.markets).map(([key,outcomes])=>({key,outcomes}))}));
@@ -608,16 +608,24 @@ async function loadLive(force){
   status("Loading odds…");
   const errs=[];let evs=[];
   const [a,b]=await Promise.allSettled([sk?loadSGO(sk):Promise.resolve([]),ok?loadOA(ok):Promise.resolve([])]);
-  for(const [r,name] of [[a,"SportsGameOdds"],[b,"The Odds API"]]){if(r.status==="fulfilled")evs=mergeEvents(evs,r.value);else{const e=r.reason;errs.push(`${name}: ${e.status===401||e.status===403?"key rejected":e.status===429?"out of free requests":e.status?"error "+e.status:"couldn't connect"}`)}}
-  if(!evs.length){status(errs.length?errs.join(". ")+".":"No games with odds right now for this sport.");render();return}
+  const counts=[];
+  for(const [r,name,used] of [[a,"SportsGameOdds",sk],[b,"The Odds API",ok]]){if(!used)continue;if(r.status==="fulfilled"){counts.push(`${name}: ${r.value.length} games`);evs=mergeEvents(evs,r.value)}else{const e=r.reason;errs.push(`${name}: ${e.status===401||e.status===403?"key rejected":e.status===429?"out of free requests":e.status?"error "+e.status:"couldn't connect"}`)}}
+  if(!evs.length){const nx=await nextGames().catch(()=>"");status(`No ${sp().name} games with odds posted right now (${counts.concat(errs).join(", ")}).${nx?" "+nx:""} Books usually post lines the day before.`);render();return}
   S.events=evs;S.mode="live";S.signals=[];S.form={};
   status("Loading injuries, news and standings…");
   const lg=sp().web;await Promise.allSettled([loadInjuries(lg),loadNews(lg,evs),loadStandings()]);
   S.updated=new Date().toISOString();compute();recordSnapshots();compute();checkAlerts();saveCache();
   const u=usage();
-  status(`Updated ${new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}. ${S.games.length} games at ${bookName(S.book)}, ${S.legs.filter(l=>l.market==="prop").length} props, ${S.books.length} books compared.${sk?` SportsGameOdds: ${u.sgo} of 2,500 games used this month.`:""}${u.oa!=null&&ok?` Odds API: ${u.oa} credits left.`:""}${errs.length?" "+errs.join(". ")+".":""}`,!errs.length);
+  status(`Updated ${new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}. ${S.games.length} games at ${bookName(S.book)}, ${S.legs.filter(l=>l.market==="prop").length} props, ${S.books.length} books compared.${sk?` SportsGameOdds: ${u.sgo} of 2,500 games used this month.`:""}${u.oa!=null&&ok?` Odds API: ${u.oa} credits left.`:""}${counts.length>1?" ("+counts.join(", ")+")":""}${errs.length?" "+errs.join(". ")+".":""}`,!errs.length);
   render();
 }
+// When a sport has no odds, look up its next scheduled games on ESPN so the empty screen explains itself.
+async function nextGames(){
+  for(let d=0;d<8;d++){const t=new Date(Date.now()+d*864e5);const ds=t.getFullYear()+String(t.getMonth()+1).padStart(2,"0")+String(t.getDate()).padStart(2,"0");
+    const {j}=await getJSON(`https://site.api.espn.com/apis/site/v2/sports/${sp().espn}/scoreboard?dates=${ds}${sp().espn.includes("college")?"&limit=300":""}`);
+    const up=(j.events||[]).filter(e=>e.status?.type?.state!=="post");
+    if(up.length){const first=up.map(e=>e.date).sort()[0];return`Next ${sp().name} games: ${up.length} on ${new Date(first).toLocaleDateString([], {weekday:"short",month:"short",day:"numeric"})}${up.some(e=>e.status?.type?.state==="in")?" (some in progress)":""}.`}}
+  return`No ${sp().name} games on the schedule in the next week.`}
 async function loadInjuries(lg){
   const {j}=await getJSON(`https://site.api.espn.com/apis/site/v2/sports/${sp().espn}/injuries`);
   for(const t of j.injuries||[]){const name=t.displayName||t.team?.displayName;if(!name)continue;
@@ -744,6 +752,8 @@ const ICONS={home:"M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",bu
 const NAV=[["home","Home"],["builder","Builder"],["props","Props"],["radar","Underdogs"],["intel","Intel"],["alerts","Alerts"],["bets","My Bets"]];
 document.querySelector("nav.tabs").innerHTML=NAV.map(([k,n])=>`<button data-s="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[k]}"/></svg><span>${n}</span></button>`).join("");
 function go(s){UI.screen=s;for(const b of document.querySelectorAll("nav.tabs button")){if(b.dataset.s===s)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")}for(const x of document.querySelectorAll(".screen"))x.classList.toggle("on",x.id==="s-"+s);if(location.hash!=="#"+s)try{window.history.replaceState(null,"","#"+s)}catch(e){};render();scrollTo(0,0)}
+window.addEventListener("error",e=>{try{status("Something went wrong: "+(e.message||e.error)+". Try Refresh; if it keeps happening, tell Claude this message.",false)}catch(_){}});
+window.addEventListener("unhandledrejection",e=>{try{status("Something went wrong: "+(e.reason?.message||e.reason)+". Try Refresh; if it keeps happening, tell Claude this message.",false)}catch(_){}});
 function status(msg,ok){const b=$("statusBar");b.textContent=msg;b.classList.remove("hide");b.classList.toggle("warn",!ok)}
 
 function legRow(l,opts={}){
