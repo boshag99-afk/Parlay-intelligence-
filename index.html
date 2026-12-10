@@ -894,6 +894,9 @@ const STAT_ESPN={passing_yards:sum("passingYards"),passing_touchdowns:sum("passi
   points:g=>g("points"),rebounds:sum("totalRebounds"),assists:sum("assists"),steals:sum("steals"),blocks:sum("blocks"),turnovers:sum("turnovers"),threePointersMade:sum("threePointFieldGoalsMade"),
   "points+rebounds+assists":sum("points","totalRebounds","assists"),"points+rebounds":sum("points","totalRebounds"),"points+assists":sum("points","assists"),"rebounds+assists":sum("totalRebounds","assists"),
   goals:sum("goals"),shots_onGoal:sum("shotsTotal"),shots:sum("shotsTotal"),powerPlay_points:sum("powerPlayGoals","powerPlayAssists")};
+// Reads one stat from ESPN's parallel name/value arrays. Handles combined columns like "fieldGoalsMade-fieldGoalsAttempted" and small naming differences between game logs and box scores.
+const STAT_ALIAS={totalRebounds:["rebounds"],rebounds:["totalRebounds"],shotsTotal:["shots","shotsOnGoal"],longReception:["longReceiving"],passingAttempts:["passingAttempts"],completions:["completions"]};
+function statGetter(names,vals){const find=n=>{for(const want of [n,...(STAT_ALIAS[n]||[])]){for(let i=0;i<names.length;i++){const parts=String(names[i]).split(/[-\/]/);const j=parts.indexOf(want);if(j<0)continue;const v=parseFloat(String(vals[i]??"").split(/[-\/]/)[j]);return Number.isFinite(v)?v:null}}return null};return find}
 const FORM=new Map();let formBusy=false;
 const formKey=l=>l.player+"|"+l.stat;
 async function athleteId(name,lg){const k="aid_"+lg+"_"+norm(name);const c=store.get(k);if(c!==null)return c;
@@ -914,8 +917,8 @@ async function loadForms(legs,max=24){
   const todo=[...new Map(legs.filter(l=>l.market==="prop"&&STAT_ESPN[l.stat]&&!FORM.has(formKey(l))).map(l=>[formKey(l),l])).values()].slice(0,max);
   if(!todo.length)return 0;let done=0;
   const work=async l=>{const k=formKey(l);FORM.set(k,{loading:true});try{const id=await athleteId(l.player,lg);if(!id){FORM.set(k,{none:true});return}
-    const g=await gameLog(id);const ix=n=>g.names.findIndex(x=>x===n||x.startsWith(n+"-"));
-    const vals=g.rows.map(r=>STAT_ESPN[l.stat](n=>{const i=ix(n);if(i<0)return null;const v=parseFloat(String(r.s[i]).split("-")[0]);return Number.isFinite(v)?v:null})).filter(v=>v!=null);
+    const g=await gameLog(id);
+    const vals=g.rows.map(r=>STAT_ESPN[l.stat](statGetter(g.names,r.s))).filter(v=>v!=null);
     FORM.set(k,{vals});done++}catch(e){FORM.set(k,{none:true})}};
   const q=[...todo];await Promise.all([0,1,2,3].map(async()=>{while(q.length)await work(q.shift())}));
   return done}
@@ -1024,11 +1027,46 @@ function renderAlerts(){
   $("notifyState").textContent=!("Notification" in window)?"Not supported in this browser.":Notification.permission==="granted"?"Notifications are on.":Notification.permission==="denied"?"Blocked in browser settings.":"";
   const log=store.get("alertLog",[]);$("alertLog").innerHTML=log.map(a=>`<li><b>${esc(a.title)}</b><div class="small">${esc(a.body)}</div><div class="tiny mut">${ago(a.t)}</div></li>`).join("")||`<li class="mut">No alerts yet.</li>`;
 }
+/* ---- auto-grading saved bets from ESPN final scores and box scores (free) ---- */
+const GCACHE=new Map();
+async function cachedJSON(url){if(!GCACHE.has(url))GCACHE.set(url,getJSON(url).then(r=>r.j).catch(e=>{GCACHE.delete(url);throw e}));return GCACHE.get(url)}
+async function findGame(sport,l){const s=SPORTS.find(x=>x.key===sport);if(!s)return null;const t=new Date(l.time);
+  for(const d of [0,-1]){const day=new Date(t.getTime()+d*864e5-5*36e5);const j=await cachedJSON(`https://site.api.espn.com/apis/site/v2/sports/${s.espn}/scoreboard?dates=${ymd(day)}${s.espn.includes("college")?`&limit=300&groups=${s.espn.includes("basketball")?50:80}`:""}`);
+    const e=(j.events||[]).find(e=>{const c=e.competitions?.[0];const h=c?.competitors?.find(x=>x.homeAway==="home")?.team?.displayName||"";return(norm(h)===norm(l.home)||norm(h).includes(norm(nick(l.home))))&&Math.abs(new Date(e.date)-t)<18*36e5});
+    if(e)return{e,s}}return null}
+async function gradeLeg(sport,l){
+  if(!l.market||!l.time||Date.now()-new Date(l.time)<2.5*36e5)return"pending";
+  const f=await findGame(sport,l);if(!f)return"unknown";const c=f.e.competitions[0];if(!c.status?.type?.completed&&!f.e.status?.type?.completed)return"pending";
+  const sc=n=>+c.competitors.find(x=>norm(x.team?.displayName)===norm(n))?.score;
+  const H=+c.competitors.find(x=>x.homeAway==="home")?.score,A=+c.competitors.find(x=>x.homeAway==="away")?.score;if(!Number.isFinite(H)||!Number.isFinite(A))return"unknown";
+  const cmp=(x,y)=>x>y?"won":x<y?"lost":"push";
+  if(l.market==="h2h"){const me=l.team===l.home?H:A,op=l.team===l.home?A:H;return cmp(me,op)}
+  if(l.market==="spreads"){const me=l.team===l.home?H:A,op=l.team===l.home?A:H;return cmp(me+(+l.point),op)}
+  if(l.market==="totals"){return l.side==="Over"?cmp(H+A,+l.point):cmp(+l.point,H+A)}
+  if(l.market==="prop"){if(!STAT_ESPN[l.stat])return"unknown";const j=await cachedJSON(`https://site.api.espn.com/apis/site/v2/sports/${f.s.espn}/summary?event=${f.e.id}`);
+    for(const tm of j.boxscore?.players||[]){const names=[],vals={};
+      for(const st of tm.statistics||[]){const a=(st.athletes||[]).find(x=>norm(x.athlete?.displayName)===norm(l.player));if(!a)continue;if(a.didNotPlay)return"void";(st.keys||st.names||[]).forEach((k,i)=>{names.push(k);vals[names.length-1]=a.stats?.[i]})}
+      if(names.length){const v=STAT_ESPN[l.stat](statGetter(names,names.map((_,i)=>vals[i])));if(v==null)return"unknown";const line=l.yn?.5:+l.point;const up=l.side==="Over"||l.side==="Yes";return up?cmp(v,line):cmp(line,v)}}
+    return"unknown"}
+  return"unknown"}
+let gradeAt=0;
+async function gradeBets(force){
+  if(!force&&Date.now()-gradeAt<10*6e4)return 0;gradeAt=Date.now();
+  const B=store.get("bets",[]);let changed=0;
+  for(const b of B){if(b.result!=="pending"||!b.sport||!b.legs.every(l=>l.market))continue;
+    const R=[];for(const l of b.legs)R.push(await gradeLeg(b.sport,l).catch(()=>"unknown"));
+    b.legRes=R;let res="pending";if(R.includes("lost"))res="lost";else if(R.every(r=>r==="won"||r==="push"||r==="void"))res=R.every(r=>r!=="won")?"push":"won";
+    if(res!=="pending"){b.result=res;b.auto=true;const live=R.filter(r=>r==="won").length;if(res==="won"&&live<b.legs.length){b.D=b.legs.reduce((a,l,i)=>a*(R[i]==="won"?am2dec(l.price):1),1)}}changed++}
+  if(changed)store.set("bets",B);return changed}
 function renderBets(){
   const B=store.get("bets",[]);const settled=B.filter(b=>b.result!=="pending");const staked=settled.reduce((a,b)=>a+(+b.stake||0),0);
   const ret=settled.reduce((a,b)=>a+(b.result==="won"?b.stake*b.D:b.result==="push"?+b.stake:0),0);const wins=settled.filter(b=>b.result==="won").length;const exp=settled.reduce((a,b)=>a+b.P,0);
   $("betStats").innerHTML=`<div class="kpis"><div><span>Saved</span><b>${B.length}</b></div><div><span>Settled</span><b>${settled.length}</b></div><div><span>Won</span><b>${wins}</b></div><div><span>Model expected wins</span><b>${exp.toFixed(1)}</b></div><div><span>Staked</span><b>$${staked.toFixed(2)}</b></div><div><span>ROI</span><b class="${ret-staked>=0?"pos":"neg"}">${staked?sgnPct((ret-staked)/staked):"–"}</b></div><div><span>This week</span><b>$${weekStake().toFixed(2)}${store.get("budget")?` / $${store.get("budget")}`:""}</b></div></div><p class="mut small" style="margin:0">Model accuracy: compare "Won" with "Model expected wins". Over a few dozen parlays they should land close together if the hit chances are honest.</p>`;
-  $("betList").innerHTML=B.map(b=>`<div class="card"><div class="row between"><h3>${b.legs.length}-leg · ${dec2am(b.D)}${b.book?` · ${esc(bookName(b.book))}`:""}</h3><span class="pill ${b.result==="won"?"v":b.result==="lost"?"r":b.result==="push"?"":"c"}">${b.result}</span></div><div class="small mut">${new Date(b.t).toLocaleDateString()} · $${(+b.stake).toFixed(2)} stake · hit chance ${pct(b.P)} · EV ${sgnPct(b.ev)}</div>${b.legs.map(l=>`<div class="leg"><div>${esc(l.label)}</div><div class="odds">${amStr(l.price)}</div></div>`).join("")}<div class="row">${["won","lost","push","pending"].map(r=>`<button class="sm" data-res="${r}" data-bid="${b.id}">${r[0].toUpperCase()+r.slice(1)}</button>`).join("")}<button class="sm" data-del="${b.id}">Delete</button></div></div>`).join("")||`<div class="card empty">Save a parlay from its detail view to track it here.</div>`;
+  if(B.some(b=>b.result==="pending"&&b.sport))gradeBets().then(n=>{if(n&&UI.screen==="bets")renderBets()});
+  renderBetsOnly()}
+function renderBetsOnly(){const B=store.get("bets",[]);const RI={won:"✓",lost:"✗",push:"=",void:"void",pending:"",unknown:"?"};
+  $("betList").innerHTML=(B.some(b=>b.result==="pending")?`<div class="row" style="grid-column:1/-1"><button class="sm" id="b-grade">Check results now</button><span class="mut small">Pending bets are graded automatically from ESPN final scores and box scores when you open this screen.</span></div>`:"")+B.map(b=>`<div class="card"><div class="row between"><h3>${b.legs.length}-leg · ${dec2am(b.D)}${b.book?` · ${esc(bookName(b.book))}`:""}</h3><span class="pill ${b.result==="won"?"v":b.result==="lost"?"r":b.result==="push"?"":"c"}">${b.result}${b.auto?" · auto":""}</span></div><div class="small mut">${new Date(b.t).toLocaleDateString()} · $${(+b.stake).toFixed(2)} stake · hit chance ${pct(b.P)} · EV ${sgnPct(b.ev)}</div>${b.legs.map((l,i)=>{const r=b.legRes?.[i];return`<div class="leg"><div>${r&&RI[r]?`<b class="${r==="won"?"pos":r==="lost"?"neg":"mut"}">${RI[r]}</b> `:""}${esc(l.label)}</div><div class="odds">${amStr(l.price)}</div></div>`}).join("")}<div class="row">${["won","lost","push","pending"].map(r=>`<button class="sm" data-res="${r}" data-bid="${b.id}">${r[0].toUpperCase()+r.slice(1)}</button>`).join("")}<button class="sm" data-del="${b.id}">Delete</button></div></div>`).join("")||`<div class="card empty">Save a parlay from its detail view to track it here.</div>`;
+  if($("b-grade"))$("b-grade").onclick=async()=>{toast("Checking final scores…");const n=await gradeBets(true);renderBets();toast(n?"Results updated":"No finished games yet")};
 }
 function render(){
   const b=$("modeBadge");b.className="badge "+(S.mode||"");b.innerHTML=S.mode==="live"?`Live<span class="bt"> · ${S.updated?new Date(S.updated).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):""}</span>`:S.mode==="sample"?"Sample":"No data";
@@ -1078,7 +1116,7 @@ function openDetail(p){
   if($("d-toslip"))$("d-toslip").onclick=()=>{store.set("slip",p.legs.map(l=>l.id));renderSlipFab();openSlip()};
   if($("d-share"))$("d-share").onclick=()=>navigator.share({title:"Parlay",text:slipText()}).catch(()=>{});
   $("d-save").onclick=()=>{const stake=+$("d-stake").value||0;const bud=+store.get("budget",0);
-    const save=()=>{const B=store.get("bets",[]);B.unshift({id:Date.now().toString(36),t:Date.now(),stake,P:p.P,D:p.D,ev:p.ev,book:p.book,result:"pending",legs:p.legs.map(l=>({id:l.id,label:l.label,price:l.price,ev:l.ev}))});store.set("bets",B);toast("Saved to My Bets");$("d-confirm").classList.add("hide")};
+    const save=()=>{const B=store.get("bets",[]);B.unshift({id:Date.now().toString(36),t:Date.now(),stake,P:p.P,D:p.D,ev:p.ev,book:p.book,result:"pending",sport:S.sport,legs:p.legs.map(l=>({id:l.id,label:l.label,price:l.price,ev:l.ev,market:l.market,side:l.side,point:l.point??null,team:l.team,home:l.home,away:l.away,time:l.time,player:l.player,stat:l.stat,yn:l.yn,link:l.link||null}))});store.set("bets",B);toast("Saved to My Bets");$("d-confirm").classList.add("hide")};
     if(bud&&weekStake()+stake>bud){const c=$("d-confirm");c.innerHTML=`This stake puts you over your $${bud} weekly budget ($${weekStake().toFixed(2)} so far). <button class="sm" id="d-over">Save anyway</button> <button class="sm" id="d-cancel">Cancel</button>`;c.classList.remove("hide");$("d-over").onclick=save;$("d-cancel").onclick=()=>c.classList.add("hide");return}
     save()};
   if(!$("detail").open)$("detail").showModal();
