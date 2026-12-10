@@ -86,6 +86,8 @@ dialog .db{padding:16px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:80px;background:var(--card2);border:1px solid var(--acc);border-radius:12px;padding:10px 16px;z-index:20;max-width:92vw}
 footer.rg{font-size:13px;color:var(--mut);border-top:1px solid var(--line);margin-top:28px;padding-top:14px}
 .hide{display:none!important}
+a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--ink);text-decoration:none;font-weight:600;white-space:nowrap}
+a.btn.sm{min-height:36px;padding:4px 10px;font-size:14px}a.btn.acc{background:var(--acc);color:#111;border-color:var(--acc)}
 .feed li{list-style:none;padding:10px 0;border-bottom:1px solid var(--line)}
 .feed{padding:0;margin:0}
 .imp{font-family:"Barlow Condensed",system-ui,sans-serif;font-size:22px;min-width:44px;text-align:center}
@@ -220,6 +222,7 @@ footer.rg{font-size:13px;color:var(--mut);border-top:1px solid var(--line);margi
   <p class="mut small">Free keys: <a href="https://sportsgameodds.com/pricing" target="_blank" rel="noopener">sportsgameodds.com</a> (2,500 games a month, props included, 10-minute updates) and <a href="https://the-odds-api.com/#get-access" target="_blank" rel="noopener">the-odds-api.com</a> (500 credits a month). One NFL refresh uses about 16 SportsGameOdds games and 3–6 Odds API credits, so the free plans cover about 3–5 refreshes a day. Only Refresh, auto-refresh and the first load of a sport use requests; filters, tiers, book changes, screens and reopening the app reuse the saved odds. Auto-refresh only runs while the app is open on screen, and even hourly can use up the free month in a few long sessions. Keys stay in this browser only.</p>
   <p class="small" id="usage"></p>
   <div class="row"><button class="pri" id="k-live">Save and load live odds</button><button id="k-sample">Use sample data</button></div>
+  <details class="drawer" style="margin-top:16px"><summary>Data check (why a sport or book might be missing)</summary><div id="diag" class="small" style="padding-bottom:12px"></div></details>
   <h3 style="margin-top:22px">Responsible gaming</h3>
   <div class="fgrid" style="margin-top:8px">
     <label>Weekly betting budget ($)<input type="number" id="k-budget" min="0" step="5" placeholder="e.g. 50"></label>
@@ -268,7 +271,8 @@ const SPORTS=[
  {key:"americanfootball_nfl",sgo:"NFL",name:"NFL",espn:"football/nfl",web:"nfl"},
  {key:"basketball_nba",sgo:"NBA",name:"NBA",espn:"basketball/nba",web:"nba"},
  {key:"americanfootball_ncaaf",sgo:"NCAAF",name:"College football",espn:"football/college-football",web:"college-football"},
- {key:"basketball_ncaab",sgo:"NCAAB",name:"College basketball",espn:"basketball/mens-college-basketball",web:"mens-college-basketball"}];
+ {key:"basketball_ncaab",sgo:"NCAAB",name:"College basketball",espn:"basketball/mens-college-basketball",web:"mens-college-basketball"},
+ {key:"icehockey_nhl",sgo:"NHL",name:"NHL",espn:"hockey/nhl",web:"nhl"}];
 const sp=()=>SPORTS.find(s=>s.key===S.sport)||SPORTS[0];
 // Sportsbooks: display name and where "Open in" goes. Unknown keys are shown with a tidied name.
 const BOOKS={draftkings:["DraftKings","https://sportsbook.draftkings.com"],fanduel:["FanDuel","https://sportsbook.fanduel.com"],betmgm:["BetMGM","https://sports.betmgm.com"],caesars:["Caesars","https://www.caesars.com/sportsbook-and-casino"],williamhill_us:["Caesars","https://www.caesars.com/sportsbook-and-casino"],espnbet:["ESPN BET","https://espnbet.com"],fanatics:["Fanatics","https://sportsbook.fanatics.com"],betrivers:["BetRivers","https://www.betrivers.com"],hardrockbet:["Hard Rock Bet","https://www.hardrock.bet"],bet365:["bet365","https://www.bet365.com"],ballybet:["Bally Bet","https://www.ballybet.com"],betparx:["betPARX","https://www.betparx.com"],fliff:["Fliff","https://www.getfliff.com"],pinnacle:["Pinnacle","https://www.pinnacle.com"],bovada:["Bovada",""],betonlineag:["BetOnline",""],mybookieag:["MyBookie",""],lowvig:["LowVig",""],betus:["BetUS",""]};
@@ -278,17 +282,17 @@ const SHARP={pinnacle:3,circasports:2,lowvig:1.5,betonlineag:1.2};
 const ALIAS={williamhill_us:"caesars",espn_bet:"espnbet",fanatics_sportsbook:"fanatics",hardrock:"hardrockbet",hard_rock_bet:"hardrockbet",bet_mgm:"betmgm",draft_kings:"draftkings",fan_duel:"fanduel"};
 const bookKey=k=>{k=String(k||"").toLowerCase();return ALIAS[k]||k};
 const bookName=k=>BOOKS[k]?.[0]||String(k).replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
-const LEAGUE_PATH={draftkings:{americanfootball_nfl:"/leagues/football/nfl",basketball_nba:"/leagues/basketball/nba",americanfootball_ncaaf:"/leagues/football/ncaaf",basketball_ncaab:"/leagues/basketball/ncaab"},fanduel:{americanfootball_nfl:"/navigation/nfl",basketball_nba:"/navigation/nba",americanfootball_ncaaf:"/navigation/ncaaf",basketball_ncaab:"/navigation/ncaab"}};
+const LEAGUE_PATH={draftkings:{americanfootball_nfl:"/leagues/football/nfl",basketball_nba:"/leagues/basketball/nba",americanfootball_ncaaf:"/leagues/football/ncaaf",basketball_ncaab:"/leagues/basketball/ncaab",icehockey_nhl:"/leagues/hockey/nhl"},fanduel:{americanfootball_nfl:"/navigation/nfl",basketball_nba:"/navigation/nba",americanfootball_ncaaf:"/navigation/ncaaf",basketball_ncaab:"/navigation/ncaab",icehockey_nhl:"/navigation/nhl"}};
 const bookURL=k=>BOOKS[k]?.[1]?BOOKS[k][1]+(LEAGUE_PATH[k]?.[S.sport]||""):"";
 const DK_STATES=["Arizona","Colorado","Connecticut","District of Columbia","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Missouri","New Hampshire","New Jersey","New York","North Carolina","Ohio","Pennsylvania","Tennessee","Vermont","Virginia","West Virginia","Wyoming"];
 const TIERS={safe:{name:"Safe",legs:[3,4],hit:[.15,.30],pay:"about +300 to +900"},balanced:{name:"Balanced",legs:[5,7],hit:[.04,.15],pay:"about +900 to +3000"},aggressive:{name:"Aggressive",legs:[8,11],hit:[.005,.04],pay:"about +3000 to +20000"},lottery:{name:"Lottery",legs:[12,16],hit:[0,.005],pay:"+20000 and up"},custom:{name:"Custom",legs:[3,16],hit:[0,1],pay:"you choose"}};
 const tierFor=n=>n<=4?"safe":n<=7?"balanced":n<=11?"aggressive":"lottery";
 const K_SHIFT=0.07,PRICED_IN=0.5;
 // Prop stat names and groups. Keys are SportsGameOdds statIDs.
-const STAT={passing_yards:["Pass yds","Passing"],passing_touchdowns:["Pass TDs","Passing"],passing_completions:["Completions","Passing"],passing_attempts:["Pass attempts","Passing"],passing_interceptions:["Interceptions","Passing"],rushing_yards:["Rush yds","Rushing"],rushing_attempts:["Rush attempts","Rushing"],receiving_yards:["Rec yds","Receiving"],receiving_receptions:["Receptions","Receiving"],touchdowns:["TD scorer","Touchdowns"],firstTouchdown:["First TD","Touchdowns"],rushing_touchdowns:["Rush TDs","Touchdowns"],receiving_touchdowns:["Rec TDs","Touchdowns"],longestReception:["Longest rec","Receiving"],kicking_totalPoints:["Kicking pts","Kicking"],fieldGoals_made:["FGs made","Kicking"],defense_sacks:["Sacks","Defense"],defense_tackles:["Tackles","Defense"],points:["Points","Scoring"],rebounds:["Rebounds","Rebounds"],assists:["Assists","Assists"],threePointersMade:["3PM","Threes"],steals:["Steals","Defense"],blocks:["Blocks","Defense"],turnovers:["Turnovers","Other"],"points+rebounds+assists":["Pts+Reb+Ast","Combos"],"points+rebounds":["Pts+Reb","Combos"],"points+assists":["Pts+Ast","Combos"],"rebounds+assists":["Reb+Ast","Combos"],doubleDouble:["Double-double","Combos"]};
+const STAT={passing_yards:["Pass yds","Passing"],passing_touchdowns:["Pass TDs","Passing"],passing_completions:["Completions","Passing"],passing_attempts:["Pass attempts","Passing"],passing_interceptions:["Interceptions","Passing"],rushing_yards:["Rush yds","Rushing"],rushing_attempts:["Rush attempts","Rushing"],receiving_yards:["Rec yds","Receiving"],receiving_receptions:["Receptions","Receiving"],touchdowns:["TD scorer","Touchdowns"],firstTouchdown:["First TD","Touchdowns"],rushing_touchdowns:["Rush TDs","Touchdowns"],receiving_touchdowns:["Rec TDs","Touchdowns"],longestReception:["Longest rec","Receiving"],kicking_totalPoints:["Kicking pts","Kicking"],fieldGoals_made:["FGs made","Kicking"],defense_sacks:["Sacks","Defense"],defense_tackles:["Tackles","Defense"],points:["Points","Scoring"],rebounds:["Rebounds","Rebounds"],assists:["Assists","Assists"],threePointersMade:["3PM","Threes"],steals:["Steals","Defense"],blocks:["Blocks","Defense"],turnovers:["Turnovers","Other"],"points+rebounds+assists":["Pts+Reb+Ast","Combos"],"points+rebounds":["Pts+Reb","Combos"],"points+assists":["Pts+Ast","Combos"],"rebounds+assists":["Reb+Ast","Combos"],doubleDouble:["Double-double","Combos"],goals:["Goals","Goals"],shots_onGoal:["Shots on goal","Shots"],shots:["Shots","Shots"],saves:["Saves","Goalie"],goalie_saves:["Saves","Goalie"],powerPlay_points:["Power-play pts","Scoring"],blockedShots:["Blocked shots","Defense"],hits:["Hits","Other"],firstGoal:["First goal","Goals"],anytimeGoal:["Anytime goal","Goals"]};
 const statName=s=>STAT[s]?.[0]||String(s).replace(/_/g," ").replace(/([a-z])([A-Z])/g,"$1 $2").replace(/^\w/,c=>c.toUpperCase());
 const statGroup=s=>STAT[s]?.[1]||"Other";
-const OFFENSE_STATS=/passing|rushing|receiving|touchdown|points|threePointers|assists|rebounds/i;
+const OFFENSE_STATS=/passing|rushing|receiving|touchdown|points|threePointers|assists|rebounds|goals|shots/i;
 
 /* ================= state ================= */
 let S={sport:store.get("sport","americanfootball_nfl"),book:store.get("book","draftkings"),mode:null,events:[],legs:[],games:[],books:[],signals:[],form:{},updated:null,note:""};
@@ -304,7 +308,9 @@ function fromSGO(list){
   const out=[];
   for(const ev of list){
     const home=ev.teams?.home?.names?.long||ev.teams?.home?.names?.medium,away=ev.teams?.away?.names?.long||ev.teams?.away?.names?.medium;if(!home||!away)continue;
-    const E={id:"sgo:"+ev.eventID,home_team:home,away_team:away,commence_time:ev.status?.startsAt,bookmakers:[],meta:{},fair:{}};const books={};
+    const E={id:"sgo:"+ev.eventID,home_team:home,away_team:away,commence_time:ev.status?.startsAt,bookmakers:[],meta:{},fair:{},open:{},links:{},pstatus:[],venue:ev.info?.venue?.name||""};const books={};
+    for(const [bk,u] of Object.entries(ev.links?.bookmakers||{}))if(/^https:/.test(u))E.links[bookKey(bk)]=u;
+    for(const [pid,pl] of Object.entries(ev.players||{}))if(pl?.status&&/out|doubt|quest|ir|suspend/i.test(pl.status))E.pstatus.push({name:playerName(ev,pid),team:playerTeam(ev,pid,home,away),status:pl.status,details:pl.statusDetails||""});
     const put=(bk,mkey,o)=>{const b=books[bk]||(books[bk]={key:bk,markets:{}});(b.markets[mkey]||(b.markets[mkey]=[])).push(o)};
     for(const odd of Object.values(ev.odds||{})){
       if(odd.periodID!=="game")continue;const ent=odd.statEntityID,bt=odd.betTypeID,side=odd.sideID;let mkey,name,isProp=false;
@@ -316,12 +322,13 @@ function fromSGO(list){
       else continue;
       const fp=odd.fairOdds!=null?1/am2dec(+odd.fairOdds):null;const fpt=bt==="sp"?odd.fairSpread:bt==="ou"?odd.fairOverUnder:null;
       if(fp)E.fair[`${mkey}|${name}|${fpt??""}`]=fp;
+      const ofp=odd.openFairOdds!=null&&Number.isFinite(+odd.openFairOdds)?1/am2dec(+odd.openFairOdds):null;if(ofp)E.open[`${mkey}|${name}`]={p:ofp,pt:bt==="sp"?+odd.openFairSpread:bt==="ou"?+odd.openFairOverUnder:null};
       for(const [bk0,bm] of Object.entries(odd.byBookmaker||{})){
         if(bm.available===false||bm.odds==null)continue;const bk=bookKey(bk0);
         let point=bt==="sp"?+(bm.spread??odd.bookSpread):bt==="ou"?+(bm.overUnder??odd.bookOverUnder):undefined;
         if(Number.isNaN(point))point=undefined;
         if((bt==="sp"||bt==="ou")&&point===undefined)continue;
-        const pr=Math.round(parseFloat(bm.odds));if(!Number.isFinite(pr)||pr===0||Math.abs(pr)<100)continue;put(bk,mkey,{name,price:pr,point});
+        const pr=Math.round(parseFloat(bm.odds));if(!Number.isFinite(pr)||pr===0||Math.abs(pr)<100)continue;const o={name,price:pr,point};if(/^https:/.test(bm.deeplink||""))o.link=bm.deeplink;put(bk,mkey,o);
       }
     }
     E.bookmakers=Object.values(books).map(b=>({key:b.key,markets:Object.entries(b.markets).map(([key,outcomes])=>({key,outcomes}))}));
@@ -336,7 +343,8 @@ function mergeEvents(a,b){
   for(const e of b){const k=key(e);const m=map.get(k)||[...map.values()].find(x=>norm(x.home_team)===norm(e.home_team)&&Math.abs(new Date(x.commence_time)-new Date(e.commence_time))<6*36e5);
     if(!m){map.set(k,e);continue}
     for(const bk of e.bookmakers){const have=m.bookmakers.find(x=>x.key===bk.key);if(!have){m.bookmakers.push(bk);continue}for(const mk of bk.markets)if(!have.markets.some(x=>x.key===mk.key))have.markets.push(mk)}
-    Object.assign(m.meta,e.meta);for(const k2 in e.fair)if(!(k2 in m.fair))m.fair[k2]=e.fair[k2];}
+    Object.assign(m.meta,e.meta);for(const k2 in e.fair)if(!(k2 in m.fair))m.fair[k2]=e.fair[k2];
+    m.links={...(e.links||{}),...(m.links||{})};m.open={...(e.open||{}),...(m.open||{})};if(!m.pstatus?.length&&e.pstatus)m.pstatus=e.pstatus;}
   return[...map.values()];
 }
 
@@ -379,7 +387,8 @@ function analyze(events,target){
             label=meta.yn?`${meta.player} ${o.name==="Yes"?"":"NO "}${statName(meta.stat)}`:`${meta.player} ${o.name} ${o.point} ${statName(meta.stat)}`}
           else if(m.key==="totals")label=`${o.name} ${o.point} · ${nick(ev.away_team)} @ ${nick(ev.home_team)}`;
           else{team=o.name;opp=team===ev.home_team?ev.away_team:ev.home_team;label=m.key==="h2h"?`${o.name} ML`:`${o.name} ${o.point>0?"+":""}${o.point}`}
-          legs.push({id:`${ev.id}|${m.key}|${o.name}|${o.point??""}`,game:ev.id,matchup:`${ev.away_team} @ ${ev.home_team}`,time:ev.commence_time,live,market:isProp?"prop":m.key,mkey:m.key,side:o.name,point:o.point,team,opp,home:ev.home_team,away:ev.away_team,player:meta.player||null,stat:meta.stat||null,yn:!!meta.yn,label,price:o.price,dec,fair:clamp(fair,.01,.99),dkFair:tFair??1/dec,dkImp:1/dec,books:n,pin,disp,src,best});
+          const op=ev.open?.[`${m.key}|${o.name}`];
+          legs.push({wx:ev.weather||null,link:o.link||null,evLink:ev.links?.[target]||null,openFair:op&&(op.pt==null||!Number.isFinite(op.pt)||op.pt===o.point)?op.p:null,openPt:op?.pt??null,id:`${ev.id}|${m.key}|${o.name}|${o.point??""}`,game:ev.id,matchup:`${ev.away_team} @ ${ev.home_team}`,time:ev.commence_time,live,market:isProp?"prop":m.key,mkey:m.key,side:o.name,point:o.point,team,opp,home:ev.home_team,away:ev.away_team,player:meta.player||null,stat:meta.stat||null,yn:!!meta.yn,label,price:o.price,dec,fair:clamp(fair,.01,.99),dkFair:tFair??1/dec,dkImp:1/dec,books:n,pin,disp,src,best});
         }
       }
     }
@@ -390,7 +399,7 @@ function analyze(events,target){
 /* ---- research signals -> team and player impact ---- */
 const KEY_POS={nfl:{QB:3,RB:1,WR:1,TE:.75,T:1,OT:1,G:.5,OG:.5,C:.75,OL:.75,DE:.75,EDGE:.75,DT:.5,LB:.5,CB:.75,S:.5,DB:.5,K:.5,P:.25},
   "college-football":{QB:2.5,RB:.75,WR:.75,TE:.5,OL:.5,T:.5,G:.4,C:.5,DE:.5,LB:.4,CB:.5,S:.4},
-  nba:{PG:1.25,SG:1.25,SF:1.25,PF:1.25,C:1.25,G:1.25,F:1.25},"mens-college-basketball":{G:1,F:1,C:1}};
+  nba:{PG:1.25,SG:1.25,SF:1.25,PF:1.25,C:1.25,G:1.25,F:1.25},"mens-college-basketball":{G:1,F:1,C:1},nhl:{G:2,C:.75,LW:.6,RW:.6,W:.6,F:.6,D:.5}};
 const STATUS_W=s=>/\bout\b|injured reserve|\bir\b|suspend|season/i.test(s)?1:/doubt/i.test(s)?.75:/quest|day-to-day|game-time|gtd/i.test(s)?.3:0;
 function injurySignal(team,x,league){
   const pos=x.pos||"";const base=(KEY_POS[league]||{})[pos]??.5;const w=STATUS_W(x.status);
@@ -425,7 +434,7 @@ function teamImpact(team){
   return{net,list};
 }
 function playerSignals(name){if(!name)return[];const k=norm(name);return S.signals.filter(s=>s.player&&norm(s.player)===k)}
-function offenseHit(team){const k=norm(team);return S.signals.filter(s=>norm(s.team)===k&&(s.verified||useRumor())&&/^(QB|RB|WR|TE|T|OT|G|C|OL|PG|SG|SF|PF|F)$/.test(s.pos)).reduce((a,s)=>a+s.impact,0)}
+function offenseHit(team){const k=norm(team);return S.signals.filter(s=>norm(s.team)===k&&(s.verified||useRumor())&&/^(QB|RB|WR|TE|T|OT|G|C|OL|PG|SG|SF|PF|F|LW|RW|W)$/.test(s.pos)).reduce((a,s)=>a+s.impact,0)}
 
 function scoreLeg(l){
   let shift=0;const why=[];
@@ -449,15 +458,16 @@ function scoreLeg(l){
     if(me<=-1)why.push(`${nick(l.team)} intel ${me.toFixed(1)}`);
     if(me>=1)why.push(`${nick(l.team)} intel +${me.toFixed(1)}`);
   }
+  const ws=wxShift(l);if(ws){shift+=ws;why.push(`weather: ${wxText(l.wx)}`)}
   l.model=clamp(SIG(LOGIT(l.fair)+K_SHIFT*PRICED_IN*shift),.01,.99);
   l.edge=l.model-l.fair;l.ev=l.model*l.dec-1;
   const keyQ=l.playerQ||[l.team,l.opp,l.home,l.away].filter(Boolean).some(t=>teamImpact(t).list.some(s=>s.cat==="Injuries and availability"&&/quest|day-to-day|gtd/i.test(s.status||"")&&Math.abs(s.impact)>=.75));
   l.conf=Math.round(clamp(Math.min(l.books,5)/5*45+(l.pin?20:0)+(l.disp<.015?20:l.disp<.03?10:0)+(keyQ?0:15)-(l.src==="est"?30:0)+(l.src==="consensus"?15:0),5,100));
-  const mv=movement(l);l.move=mv;
+  let mv=movement(l);if(!mv&&l.openFair&&Math.abs(l.fair-l.openFair)>=.005)mv={dp:l.fair-l.openFair,dpt:0,fromOpen:true};l.move=mv;
   why.unshift(l.fair>l.dkFair+.004?`${bookName(S.book)} ${amStr(l.price)} vs fair ${p2am(l.fair)}`:`fair price ${p2am(l.fair)}`);
   if(l.books)why.push(`${l.books} books${l.pin?" incl. Pinnacle":""}`);else why.push(l.src==="consensus"?"market consensus":"no other books to compare");
   if(l.best&&l.best.price>l.price)why.push(`${amStr(l.best.price)} at ${bookName(l.best.book)}`);
-  if(mv&&Math.abs(mv.dp)>=.02)why.push(`line moved ${mv.dp>0?"toward":"away from"} this side`);
+  if(mv&&Math.abs(mv.dp)>=.02)why.push(mv.fromOpen?`fair chance ${mv.dp>0?"up":"down"} ${Math.abs(mv.dp*100).toFixed(1)} pts since open`:`line moved ${mv.dp>0?"toward":"away from"} this side`);
   l.why=why.join(" · ");
   l.score=Math.log(l.model*l.dec)+.0005*l.conf;
   return l;
@@ -581,13 +591,22 @@ async function loadSGO(key){
     if(j.notice)S.sgoNotice=String(j.notice);
     all=all.concat(j.data||[]);cursor=j.nextCursor;pages++;}while(cursor&&pages<3);
   addUsage("sgo",all.length);
-  return fromSGO(all);
+  const out=fromSGO(all);
+  const bk={};for(const e of out)for(const b of e.bookmakers)bk[b.key]=(bk[b.key]||0)+1;
+  DIAG.sgo={t:Date.now(),league:sp().sgo,raw:all.length,parsed:out.length,pages,books:bk,props:out.reduce((a,e)=>a+Object.keys(e.meta).length,0),notice:S.sgoNotice||""};
+  return out;
 }
+// Free and uncounted: SportsGameOdds' own tally of this key's rolling 30-day usage.
+async function loadSGOUsage(key){try{const {j}=await getJSON("https://api.sportsgameodds.com/v2/account/usage",{headers:{"x-api-key":key}});const m=j.data?.rateLimits?.["per-month"]||{};if(m["current-entities"]!=null){const u={used:+m["current-entities"],max:+m["max-entities"]||2500,tier:j.data?.tier||"",t:Date.now()};store.set("sgoUsage",u);return u}}catch(e){}return null}
+const DIAG=store.get("diag",{});
+function sgoUsageText(){const x=store.get("sgoUsage");if(x&&Date.now()-x.t<864e5)return`SportsGameOdds: ${x.used.toLocaleString()} of ${x.max.toLocaleString()} games used (their count, rolling 30 days).`;return`SportsGameOdds: ${usage().sgo} of 2,500 games used this month (counted on this device).`}
 async function loadOA(key){
   const regions=store.get("pin",true)?"us,us2,eu":"us,us2";
   const {j,h}=await getJSON(`https://api.the-odds-api.com/v4/sports/${S.sport}/odds/?apiKey=${encodeURIComponent(key)}&regions=${regions}&markets=h2h,spreads,totals&oddsFormat=american`);
   const left=h.get("x-requests-remaining");if(left)addUsage("oa",+left);
-  return fromOddsAPI(j);
+  const out=fromOddsAPI(j);const bk={};for(const e of out)for(const b of e.bookmakers)bk[b.key]=(bk[b.key]||0)+1;
+  DIAG.oa={t:Date.now(),sport:S.sport,parsed:out.length,books:bk};
+  return out;
 }
 // Free backup: ESPN's scoreboard carries DraftKings moneyline, spread and total (no props, one book).
 const ymd=t=>t.getFullYear()+String(t.getMonth()+1).padStart(2,"0")+String(t.getDate()).padStart(2,"0");
@@ -627,17 +646,20 @@ async function loadLive(force){
   const errs=[];let evs=[];S.sgoNotice=null;
   const [a,b]=await Promise.allSettled([sk?loadSGO(sk):Promise.resolve([]),ok?loadOA(ok):Promise.resolve([])]);
   const counts=[];
-  for(const [r,name,used] of [[a,"SportsGameOdds",sk],[b,"The Odds API",ok]]){if(!used)continue;if(r.status==="fulfilled"){counts.push(`${name}: ${r.value.length} games`);evs=mergeEvents(evs,r.value)}else{const e=r.reason;errs.push(`${name}: ${e.status===401||e.status===403?"key rejected":e.status===429?"out of free requests":e.status?"error "+e.status:"couldn't connect"}`)}}
+  for(const [r,name,used,dk] of [[a,"SportsGameOdds",sk,"sgo"],[b,"The Odds API",ok,"oa"]]){if(!used)continue;if(r.status==="fulfilled"){counts.push(`${name}: ${r.value.length} games`);evs=mergeEvents(evs,r.value)}else{const e=r.reason;const why=e.status===401||e.status===403?"key rejected":e.status===429?"out of free requests":e.status?"error "+e.status:"couldn't connect";errs.push(`${name}: ${why}`);DIAG[dk]={t:Date.now(),error:why+(e.body?": "+String(e.body).slice(0,160):"")}}}
   if(S.sgoNotice)errs.push("SportsGameOdds says: "+S.sgoNotice);
   let backup=false;
   if(!evs.length){const e2=await loadESPNOdds().catch(()=>[]);if(e2.length){evs=e2;backup=true;counts.push(`ESPN backup: ${e2.length} games, DraftKings main lines only`)}}
   if(!evs.length){const nx=await nextGames().catch(()=>"");status(`No ${sp().name} games with odds posted right now (${counts.concat(errs).join(", ")}).${nx?" "+nx:""}`);render();return}
   S.events=evs;S.mode="live";S.signals=[];S.form={};
   status("Loading injuries, news and standings…");
-  const lg=sp().web;await Promise.allSettled([loadInjuries(lg),loadNews(lg,evs),loadStandings()]);
+  const lg=sp().web;await Promise.allSettled([loadInjuries(lg),loadNews(lg,evs),loadStandings(),loadWeather(evs)]);
+  addPlayerStatus(evs,lg);
   S.updated=new Date().toISOString();compute();recordSnapshots();compute();checkAlerts();saveCache();
+  DIAG.last={t:Date.now(),sport:S.sport,book:S.book,events:evs.length,atBook:S.games.length,legs:S.legs.length,backup};store.set("diag",DIAG);
+  if(sk)await Promise.race([loadSGOUsage(sk),new Promise(r=>setTimeout(r,3000))]);
   const u=usage();
-  status(`Updated ${new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}. ${S.games.length} games at ${bookName(S.book)}, ${S.legs.filter(l=>l.market==="prop").length} props, ${S.books.length} books compared.${sk?` SportsGameOdds: ${u.sgo} of 2,500 games used this month.`:""}${u.oa!=null&&ok?` Odds API: ${u.oa} credits left.`:""}${counts.length>1||backup?" ("+counts.join(", ")+")":""}${errs.length?" "+errs.join(". ")+".":""}`,!errs.length);
+  status(`Updated ${new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}. ${S.games.length} games at ${bookName(S.book)}, ${S.legs.filter(l=>l.market==="prop").length} props, ${S.books.length} books compared.${sk?" "+sgoUsageText():""}${u.oa!=null&&ok?` Odds API: ${u.oa} credits left.`:""}${counts.length>1||backup?" ("+counts.join(", ")+")":""}${errs.length?" "+errs.join(". ")+".":""}`,!errs.length);
   render();
 }
 // When a sport has no odds, look up its next scheduled games on ESPN so the empty screen explains itself.
@@ -647,6 +669,10 @@ async function nextGames(){
     const up=(j.events||[]).filter(e=>e.status?.type?.state!=="post");
     if(up.length){const first=up.map(e=>e.date).sort()[0];return`Next ${sp().name} games: ${up.length} on ${new Date(first).toLocaleDateString([], {weekday:"short",month:"short",day:"numeric"})}${up.some(e=>e.status?.type?.state==="in")?" (some in progress)":""}.`}}
   return`No ${sp().name} games on the schedule in the next week.`}
+// SportsGameOdds lists some players' status (out, doubtful, questionable...). Use it where ESPN's report has nothing on that player.
+function addPlayerStatus(evs,lg){const have=new Set(S.signals.filter(s=>s.player).map(s=>norm(s.player)));
+  for(const e of evs)for(const x of e.pstatus||[]){if(!x.team||have.has(norm(x.name)))continue;have.add(norm(x.name));const st=x.status.charAt(0).toUpperCase()+x.status.slice(1);
+    const s=injurySignal(x.team,{name:x.name,pos:"",status:st==="Ir"?"Injured reserve":st,note:x.details},lg);s.src="SportsGameOdds player status";s.url="";S.signals.push(s)}}
 async function loadInjuries(lg){
   const {j}=await getJSON(`https://site.api.espn.com/apis/site/v2/sports/${sp().espn}/injuries`);
   for(const t of j.injuries||[]){const name=t.displayName||t.team?.displayName;if(!name)continue;
@@ -668,6 +694,39 @@ async function loadStandings(){
     for(const k in o)if(k!=="team")walk(o[k])};
   walk(j);
 }
+
+/* ---- weather for outdoor football: ESPN says which venues are indoors, Open-Meteo (free, no key) gives the kickoff forecast ---- */
+const US_ST={AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",DC:"District of Columbia",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming"};
+function geocode(city,st){const k="geo_"+norm(city+" "+st);const c=store.get(k);if(c)return Promise.resolve(c);return once(k,()=>geocodeNet(city,st,k))}
+async function geocodeNet(city,st,k){
+  const {j}=await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=10&language=en&format=json`);
+  const full=US_ST[st]||st;const r=(j.results||[]).find(x=>!full||x.admin1===full)||(j.results||[])[0];if(!r)return null;const g={lat:r.latitude,lon:r.longitude};store.set(k,g);return g}
+const INFLIGHT=new Map();const once=(k,f)=>{if(!INFLIGHT.has(k))INFLIGHT.set(k,f().finally(()=>setTimeout(()=>INFLIGHT.delete(k),1000)));return INFLIGHT.get(k)};
+function forecast(g){const k=`wx_${g.lat.toFixed(2)}_${g.lon.toFixed(2)}`;const c=store.get(k);if(c&&Date.now()-c.t<3*36e5)return Promise.resolve(c.h);return once(k,()=>forecastNet(g,k))}
+async function forecastNet(g,k){
+  const {j}=await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${g.lat}&longitude=${g.lon}&hourly=temperature_2m,precipitation_probability,wind_speed_10m,wind_gusts_10m&wind_speed_unit=mph&temperature_unit=fahrenheit&timezone=GMT&forecast_days=10`);
+  store.set(k,{t:Date.now(),h:j.hourly});return j.hourly}
+async function loadWeather(evs){
+  if(!/football/.test(sp().espn)||!evs.length)return;
+  const times=evs.map(e=>new Date(e.commence_time)).filter(t=>!isNaN(t));const a=new Date(Math.min(...times)),b=new Date(Math.max(...times));
+  const {j}=await getJSON(`https://site.api.espn.com/apis/site/v2/sports/${sp().espn}/scoreboard?dates=${ymd(a)}-${ymd(b)}${sp().espn.includes("college")?"&limit=300":""}`);
+  const venues=new Map();for(const e of j.events||[]){const c=e.competitions?.[0];const h=c?.competitors?.find(x=>x.homeAway==="home")?.team?.displayName;if(h&&c.venue)venues.set(norm(h),c.venue)}
+  const jobs=evs.filter(e=>Date.now()<new Date(e.commence_time)&&new Date(e.commence_time)-Date.now()<9*864e5).slice(0,40).map(async e=>{
+    const v=venues.get(norm(e.home_team))||[...venues.entries()].find(([k])=>k.includes(norm(nick(e.home_team))))?.[1];if(!v)return;
+    if(v.indoor){e.weather={indoor:true,venue:v.fullName||""};return}
+    const city=v.address?.city,st=v.address?.state;if(!city)return;
+    const g=await geocode(city,st).catch(()=>null);if(!g)return;const h=await forecast(g).catch(()=>null);if(!h?.time)return;
+    const iso=new Date(e.commence_time).toISOString().slice(0,13)+":00";let i=h.time.indexOf(iso);if(i<0)return;
+    const at=(arr,n=3)=>Math.max(...arr.slice(i,i+n).filter(x=>x!=null));
+    e.weather={venue:v.fullName||city,wind:Math.round(at(h.wind_speed_10m)),gust:Math.round(at(h.wind_gusts_10m)),pp:Math.round(at(h.precipitation_probability)),temp:Math.round(h.temperature_2m[i])}});
+  await Promise.allSettled(jobs);
+}
+const wxText=w=>!w?"":w.indoor?"indoors":`${w.temp}°F, wind ${w.wind} mph${w.gust>=w.wind+8?` (gusts ${w.gust})`:""}${w.pp>=40?`, ${w.pp}% chance of ${w.temp<=33?"snow":"rain"}`:""}`;
+// How much the weather should lean a leg, in the same units as intel signals. Wind hurts passing, kicking and scoring; cold rain or snow nudges unders.
+function wxShift(l){const w=l.wx;if(!w||w.indoor)return 0;const k=clamp((w.wind-12)/6,0,2)+(w.pp>=70&&w.temp<=34?.5:0);if(!k)return 0;
+  if(l.market==="totals")return l.side==="Under"?k:-k;
+  if(l.market==="prop"&&/passing|receiving|kicking|fieldGoals|longest/.test(l.stat||""))return isUp(l)?-k:k*.6;
+  return 0}
 
 /* ---- sample mode: Week 14 NFL ---- */
 function loadSample(){
@@ -901,8 +960,8 @@ function openDetail(p){
   ${p.legs.map((l,i)=>`<div class="leg"><div><b>${esc(l.label)}</b></div><div><button class="sm" data-swap="${esc(l.id)}">Swap leg</button></div><div class="why">${esc(l.why)}${ins[i].length?`<br>${ins[i].map(s=>`<span class="${s.impact<0?"neg":"pos"}">${esc(String(s.team).split(" ").pop())}: ${esc(s.player||s.cat)} ${s.impact>0?"+":""}${s.impact}${s.verified?"":" (reported)"}</span>`).join(" · ")}`:""}</div></div>`).join("")}
   <div class="card" style="margin-top:16px;border-color:var(--acc)">
    <div class="row between"><h3>Bet slip for ${esc(bookName(p.book))}</h3>${url?`<a href="${esc(url)}" target="_blank" rel="noopener" style="background:var(--acc);color:#111;padding:10px 14px;border-radius:10px;text-decoration:none;font-weight:600">Open ${esc(bookName(p.book))} ${esc(sp().name)}</a>`:""}</div>
-   <p class="small mut" style="margin:6px 0 10px">Sportsbooks don't accept pasted slips, so add the legs one at a time: tap <b>Copy name</b>, paste it into ${esc(bookName(p.book))}'s search, and tap the matching line. Check that each price still matches.</p>
-   ${p.legs.map((l,i)=>`<div class="leg"><div><b>${i+1}. ${esc(slipLine(l))}</b><div class="tiny mut">${esc(l.matchup)} · ${fmtTime(l.time)}</div></div><div class="row" style="flex-wrap:nowrap"><span class="odds">${amStr(l.price)}</span><button class="sm" data-copyname="${esc(searchTerm(l))}">Copy name</button></div></div>`).join("")}
+   <p class="small mut" style="margin:6px 0 10px">${p.legs.some(l=>l.link)?`Tap <b>Add</b> on each leg: it opens ${esc(bookName(p.book))} with that bet on your slip, and the book keeps the slip as you add the rest. Legs without a direct link: tap <b>Copy name</b> and paste it into the book's search.`:`Sportsbooks don't accept pasted slips, so add the legs one at a time: tap <b>Copy name</b>, paste it into ${esc(bookName(p.book))}'s search, and tap the matching line.`} Check that each price still matches.</p>
+   ${p.legs.map((l,i)=>`<div class="leg"><div><b>${i+1}. ${esc(slipLine(l))}</b><div class="tiny mut">${esc(l.matchup)} · ${fmtTime(l.time)}${l.evLink?` · <a href="${esc(l.evLink)}" target="_blank" rel="noopener">game page</a>`:""}</div></div><div class="row" style="flex-wrap:nowrap"><span class="odds">${amStr(l.price)}</span>${l.link?`<a class="btn sm acc" href="${esc(l.link)}" target="_blank" rel="noopener">Add ↗</a>`:""}<button class="sm" data-copyname="${esc(searchTerm(l))}">Copy name</button></div></div>`).join("")}
    <div class="row" style="margin-top:10px"><button class="pri" id="d-copy">Copy whole slip</button>${navigator.share?`<button id="d-share">Share slip</button>`:""}<span class="mut small">${p.legs.length} legs · ${p.sgp&&p.corr>1?"≈":""}${dec2am(p.D)}</span></div>
   </div>
   <div class="row" style="margin-top:12px"><label class="field" style="flex-direction:row;display:flex;align-items:center;gap:6px">Stake $<input id="d-stake" type="number" min="0" step="1" value="5" style="width:90px"></label><button id="d-save">Save to My Bets</button></div>
@@ -967,9 +1026,13 @@ addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(NAV.some(n=
 
 /* settings */
 function openSettings(msg){$("k-key").value=store.get("key","");$("k-sgo").value=store.get("sgoKey","");$("k-pin").checked=store.get("pin",true);$("k-auto").value=store.get("auto",0);$("k-rumor").checked=store.get("rumor",false);$("k-theme").value=store.get("theme","dark");$("k-budget").value=store.get("budget","");$("k-session").value=store.get("session",0);$("k-cool").value="0";
-  const u=usage();$("usage").textContent=`This month: ${u.sgo} of 2,500 SportsGameOdds games used${u.oa!=null?`; ${u.oa} Odds API credits left`:""}.`;
+  const u=usage();$("usage").textContent=sgoUsageText()+(u.oa!=null?` The Odds API: ${u.oa} credits left.`:"");renderDiag();
   $("coolState").textContent=coolActive()?`Cool-off active until ${fmtTime(store.get("coolUntil"))}. It can't be turned off early.`:"";if(msg)toast(msg);$("settings").showModal()}
 $("openSettings").onclick=()=>openSettings();
+function renderDiag(){const D=DIAG,el=$("diag");if(!el)return;const bl=o=>Object.entries(o||{}).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${esc(bookName(k))} ${n}`).join(", ")||"none";
+  const row=(name,d)=>!d?`<p><b>${name}:</b> not used yet.</p>`:d.error?`<p><b>${name}</b> (${ago(d.t)}): <span class="neg">${esc(d.error)}</span></p>`:`<p><b>${name}</b> (${ago(d.t)}, ${esc(d.league||d.sport||"")}): ${d.raw!=null?`${d.raw} games returned, `:""}${d.parsed} usable${d.props!=null?`, ${d.props} prop markets`:""}. Games per book: ${bl(d.books)}.${d.notice?` <span class="warn">Notice: ${esc(d.notice)}</span>`:""}</p>`;
+  const L=D.last;el.innerHTML=row("SportsGameOdds",D.sgo)+row("The Odds API",D.oa)+(L?`<p><b>Last refresh</b> (${ago(L.t)}): ${L.events} games for ${esc(SPORTS.find(x=>x.key===L.sport)?.name||L.sport)}, ${L.atBook} of them priced at ${esc(bookName(L.book))}, ${L.legs} legs.${L.backup?" Used the ESPN backup (DraftKings main lines only).":""}</p>`:"")+
+  `<p class="mut">If a sport shows 0 games returned while games are scheduled, the free plan or the monthly allowance is the likely cause. If games are returned but few are priced at your book, pick another book in the header. The free SportsGameOdds plan covers NFL, NBA, MLB, NHL, college football and basketball, Champions League and MLS, and 9 books: DraftKings, FanDuel, BetMGM, Caesars, ESPN BET, Bovada, Unibet, PointsBet and William Hill.</p>`}
 const saveSettings=()=>{store.set("key",$("k-key").value.trim());store.set("sgoKey",$("k-sgo").value.trim());store.set("pin",$("k-pin").checked);store.set("auto",+$("k-auto").value);store.set("rumor",$("k-rumor").checked);store.set("theme",$("k-theme").value);store.set("budget",+$("k-budget").value||0);store.set("session",+$("k-session").value);
   const cd=+$("k-cool").value;if(cd&&!coolActive()){store.set("coolUntil",Date.now()+cd*864e5);toast(`Cool-off on for ${cd} day${cd>1?"s":""}`)}
   document.documentElement.dataset.theme=store.get("theme","dark");setAuto();if(S.events.length){compute();render()}};
