@@ -32,14 +32,27 @@ input[type=range]{padding:0;accent-color:var(--acc);border:0;background:none}
 .app{display:grid;grid-template-columns:minmax(0,1fr);min-height:100dvh}
 header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 header.top .grow{flex:1}
+.brand{display:flex;align-items:center;gap:8px}.brand img{border-radius:8px}
+button.ico{display:inline-flex;align-items:center;gap:6px}
+.hrow2{display:flex;gap:10px;align-items:center;flex-basis:100%;min-width:0}
+.hrow2 .chips{flex:1;padding-bottom:0;scrollbar-width:none}.hrow2 .chips::-webkit-scrollbar{display:none}
+.chips button{min-height:36px;padding:4px 14px;font-size:15px}
+.booksel{display:flex;align-items:center;gap:6px;flex:none}.booksel select{min-height:36px;padding:4px 8px;max-width:150px}
+#statusBar{cursor:pointer;font-size:14px;padding:8px 12px}#statusBar .st{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#statusBar.open .st{display:block}
+@media(max-width:600px){#openSettings{display:none}h1{font-size:19px}.badge .bt,.booksel>span{display:none}.brand img{width:26px;height:26px}.booksel select{max-width:128px}button.ico span{display:none}button.ico{min-width:44px;justify-content:center;padding:8px}header.top{gap:8px;padding:8px 12px}}
+@media(min-width:1100px){.hrow2{flex-basis:auto;order:2}.brand{order:0}#modeBadge{order:1}header.top .grow{order:3}#refresh{order:4}#openSettings{order:5}}
 .badge{font-size:12px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
 .badge.sample{border-color:var(--warn);color:var(--warn)}.badge.live{border-color:var(--pos);color:var(--pos)}
-nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;display:grid;grid-template-columns:repeat(7,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;display:grid;grid-template-columns:repeat(6,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav.tabs button{border:0;border-radius:0;background:none;color:var(--mut);font-size:11px;display:grid;justify-items:center;gap:2px;padding:6px 2px;min-height:56px}
 nav.tabs button svg{width:22px;height:22px}
-nav.tabs button[aria-current=page]{color:var(--acc)}
+nav.tabs button[aria-current=page],nav.tabs button.morebtn.cur{color:var(--acc)}
+nav.tabs button.sec{display:none}
+.sheet{position:fixed;right:8px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:8;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;display:grid;min-width:200px;box-shadow:0 12px 32px rgb(0 0 0/.5)}
+.sheet button{display:grid;grid-template-columns:26px 1fr;align-items:center;gap:8px;text-align:left;border:0;background:none;padding:10px 12px}
+.sheet button svg{width:22px;height:22px}.sheet button[aria-current=page]{color:var(--acc)}
 main{padding:16px 16px 150px;max-width:1180px;width:100%;margin:0 auto}
-@media(min-width:900px){.app{grid-template-columns:200px minmax(0,1fr);grid-template-rows:auto 1fr}header.top{grid-column:1/-1;grid-row:1}nav.tabs{position:sticky;top:65px;grid-row:2;grid-column:1;height:calc(100dvh - 65px);grid-template-columns:1fr;align-content:start;border-top:0;border-right:1px solid var(--line);padding-top:12px}nav.tabs button{grid-template-columns:28px 1fr;justify-items:start;font-size:16px;padding:10px 18px}main{grid-row:2;grid-column:2;padding-bottom:40px}}
+@media(min-width:900px){.app{grid-template-columns:200px minmax(0,1fr);grid-template-rows:auto 1fr}header.top{grid-column:1/-1;grid-row:1}nav.tabs{position:sticky;top:var(--hh,65px);grid-row:2;grid-column:1;height:calc(100dvh - var(--hh,65px));grid-template-columns:1fr;align-content:start;border-top:0;border-right:1px solid var(--line);padding-top:12px}nav.tabs button{grid-template-columns:28px 1fr;justify-items:start;font-size:16px;padding:10px 18px}nav.tabs button.sec{display:grid}nav.tabs button.morebtn{display:none}main{grid-row:2;grid-column:2;padding-bottom:40px}}
 .screen{display:none}.screen.on{display:block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
 .grid{display:grid;gap:14px}
@@ -59,6 +72,7 @@ main{padding:16px 16px 150px;max-width:1180px;width:100%;margin:0 auto}
 .leg .why{grid-column:1/-1;font-size:13px;color:var(--mut)}
 .odds{font-family:"Barlow Condensed",system-ui,sans-serif;font-size:20px;white-space:nowrap;text-align:right}
 .pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);margin:2px 4px 2px 0;white-space:nowrap}
+.bp{display:inline-block;font-size:12px;padding:1px 7px;margin:2px 4px 0 0;border-radius:6px;background:var(--card2);color:var(--mut);white-space:nowrap}.bp.top{background:color-mix(in srgb,var(--pos) 18%,transparent);color:var(--pos);font-weight:600}.bp.me{outline:1px solid var(--acc)}
 .pill.v{border-color:var(--pos);color:var(--pos)}.pill.c{border-color:var(--warn);color:var(--warn)}.pill.r{border-color:var(--neg);color:var(--neg)}.pill.i{border-color:var(--info);color:var(--info)}
 .seg{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
 .seg button{flex:none;border-radius:99px}
@@ -101,13 +115,13 @@ a.btn.sm{min-height:36px;padding:4px 10px;font-size:14px}a.btn.acc{background:va
 <body>
 <div class="app">
 <header class="top">
-  <h1>Parlay Intelligence</h1>
+  <div class="brand"><img src="icon.svg" alt="" width="30" height="30"><h1>Parlay Intelligence</h1></div>
   <span class="badge" id="modeBadge">No data</span>
   <span class="grow"></span>
-  <select id="sport" aria-label="Sport"></select>
-  <label class="small mut" style="display:flex;align-items:center;gap:6px">Book<select id="book" aria-label="Sportsbook to build parlays for"></select></label>
-  <button class="pri" id="refresh">Refresh</button>
-  <button id="openSettings" aria-label="Settings">Settings</button>
+  <button class="pri ico" id="refresh" aria-label="Refresh odds"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg><span>Refresh</span></button>
+  <button class="ico" id="openSettings" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Settings</span></button>
+  <div class="hrow2"><div class="seg chips" id="sportChips" role="group" aria-label="Sport"></div><select id="sport" aria-label="Sport" class="hide"></select>
+  <label class="booksel"><span class="mut small">Book</span><select id="book" aria-label="Sportsbook to build parlays for"></select></label></div>
 </header>
 <nav class="tabs" aria-label="Screens"></nav>
 <main>
@@ -156,6 +170,13 @@ a.btn.sm{min-height:36px;padding:4px 10px;font-size:14px}a.btn.acc{background:va
     </div>
     <p class="mut small">Every prop your book offers, priced against the other books' no-vig consensus. "Best elsewhere" shows where the same line pays more. "Last 10" is how often the player cleared this exact line in his last 10 games (ESPN game logs); books know this too, so treat it as a sanity check, not an edge. Tap + to add a prop to My Slip.</p>
     <div class="card scroll"><table class="stack" id="propTable"></table></div>
+  </section>
+
+  <section class="screen" id="s-games">
+    <div class="row between"><h2>Games</h2><span class="mut small" id="gamesNote"></span></div>
+    <div class="row" style="margin-bottom:10px"><input id="g-q" placeholder="Search team" style="flex:1 1 200px"><select id="g-mk" aria-label="Market"><option value="all">All game lines</option><option value="h2h">Moneyline</option><option value="spreads">Spread</option><option value="totals">Total</option></select></div>
+    <p class="mut small">Every game and every book side by side. The best price for each bet is highlighted; the fair chance is the no-vig consensus of the other books. Tap + to add a bet to My Slip.</p>
+    <div class="grid g2" id="gamesList"></div>
   </section>
 
   <section class="screen" id="s-radar">
@@ -767,7 +788,7 @@ function loadSample(){
     });
     return ev;
   });
-  S.events=events;S.mode="sample";S.sport="americanfootball_nfl";$("sport").value=S.sport;
+  S.events=events;S.mode="sample";S.sport="americanfootball_nfl";$("sport").value=S.sport;renderChips();
   S.signals=SAMPLE_SIGNALS.map(s=>({...s}));
   S.form={};for(const [t,rec,streak] of SAMPLE_FORM){const [w,l]=rec.split("-").map(Number);const sv=(/^W/.test(streak)?1:/^L/.test(streak)?-1:0)*(parseInt(streak.slice(1))||0);S.form[norm(t)]={team:t,rec,streak,diffpg:null,hot:Math.round(clamp(50+((w/(w+l))-.5)*60+sv*4,0,100))}}
   compute();
@@ -799,7 +820,9 @@ const SAMPLE_SIGNALS=[
 const SAMPLE_FORM=[["San Francisco 49ers","11-1",""],["Chicago Bears","10-2","W7"],["Buffalo Bills","10-2","L1"],["Detroit Lions","9-3","W1"],["Kansas City Chiefs","9-3","W1"],["Denver Broncos","9-3","W1"],["Cincinnati Bengals","8-4","L1"],["Jacksonville Jaguars","8-4","L1"],["Minnesota Vikings","8-3",""],["Pittsburgh Steelers","8-4","W1"],["New England Patriots","7-5","W1"],["Cleveland Browns","7-5","W1"],["Green Bay Packers","7-5","W1"],["Los Angeles Rams","7-5","L1"],["New York Giants","7-4-1","L1"],["Carolina Panthers","6-5",""],["Seattle Seahawks","6-5",""],["Houston Texans","5-7","L1"],["Las Vegas Raiders","5-7",""],["Washington Commanders","5-6-1","L1"],["Tampa Bay Buccaneers","4-8","W1"],["Baltimore Ravens","4-8",""],["New York Jets","4-8",""],["Philadelphia Eagles","4-8","L1"],["Indianapolis Colts","3-9",""],["Atlanta Falcons","3-9","L1"],["New Orleans Saints","3-9","L1"],["Tennessee Titans","2-10","W1"],["Miami Dolphins","1-11","L1"],["Los Angeles Chargers","1-11","L1"]];
 
 
+let EVMAP=new Map();
 function compute(){
+  EVMAP=new Map(S.events.map(e=>[e.id,e]));
   const a=analyze(S.events,S.book);
   S.books=a.books.filter(b=>!REF_ONLY.has(b)).sort((x,y)=>bookName(x).localeCompare(bookName(y)));
   if(S.events.length&&!a.legs.length&&S.books.length&&!S.books.includes(S.book)){S.book=S.books.includes("draftkings")?"draftkings":S.books[0];store.set("book",S.book);return compute()}
@@ -834,13 +857,16 @@ const sessionStart=Date.now();
 setInterval(()=>{const m=+store.get("session",0);if(!m)return;const mins=Math.floor((Date.now()-sessionStart)/6e4);if(mins>0&&mins%m===0){$("rgBanner").innerHTML=`You've been here ${mins} minutes. A good moment for a break. <button class="sm" onclick="this.parentNode.classList.add('hide')">OK</button>`;$("rgBanner").classList.remove("hide")}},6e4);
 
 /* ================= rendering ================= */
-const ICONS={home:"M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",builder:"M4 6h16M4 12h10M4 18h6M18 14v8M14 18h8",props:"M12 3a4 4 0 1 1 0 8a4 4 0 0 1 0-8zM4 21c1-4 4-6 8-6s7 2 8 6",radar:"M12 12l7-7M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5",intel:"M4 5h16v14H4zM8 9h8M8 13h8M8 17h5",alerts:"M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4",bets:"M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2z"};
-const NAV=[["home","Home"],["builder","Builder"],["props","Props"],["radar","Underdogs"],["intel","Intel"],["alerts","Alerts"],["bets","My Bets"]];
-document.querySelector("nav.tabs").innerHTML=NAV.map(([k,n])=>`<button data-s="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[k]}"/></svg><span>${n}</span></button>`).join("");
-function go(s){UI.screen=s;for(const b of document.querySelectorAll("nav.tabs button")){if(b.dataset.s===s)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")}for(const x of document.querySelectorAll(".screen"))x.classList.toggle("on",x.id==="s-"+s);if(location.hash!=="#"+s)try{window.history.replaceState(null,"","#"+s)}catch(e){};render();scrollTo(0,0)}
+const ICONS={home:"M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",builder:"M4 6h16M4 12h10M4 18h6M18 14v8M14 18h8",props:"M12 3a4 4 0 1 1 0 8a4 4 0 0 1 0-8zM4 21c1-4 4-6 8-6s7 2 8 6",radar:"M12 12l7-7M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5",intel:"M4 5h16v14H4zM8 9h8M8 13h8M8 17h5",alerts:"M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4",bets:"M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2z",games:"M3 5h18v14H3zM3 10h18M9 5v14",more:"M5 12h.01M12 12h.01M19 12h.01"};
+const NAV=[["home","Home"],["builder","Builder"],["props","Props"],["games","Games"],["bets","My Bets"],["radar","Underdogs"],["intel","Intel"],["alerts","Alerts"]];
+const PRIMARY=new Set(["home","builder","props","games","bets"]);
+const navBtn=([k,n])=>`<button data-s="${k}" class="${PRIMARY.has(k)?"":"sec"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k==="more"?3:1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[k]}"/></svg><span>${n}</span></button>`;
+document.querySelector("nav.tabs").innerHTML=NAV.map(navBtn).join("")+`<button data-more aria-haspopup="true" aria-expanded="false" class="morebtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="${ICONS.more}"/></svg><span>More</span></button>`;
+document.body.insertAdjacentHTML("beforeend",`<div id="moreSheet" class="sheet hide" role="menu">${NAV.filter(([k])=>!PRIMARY.has(k)).map(navBtn).join("")}<button data-sheet-settings><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Settings</span></button></div>`);
+function go(s){UI.screen=s;for(const b of document.querySelectorAll("nav.tabs button,#moreSheet button")){if(b.dataset.s===s)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")}document.querySelector("[data-more]")?.classList.toggle("cur",!PRIMARY.has(s));for(const x of document.querySelectorAll(".screen"))x.classList.toggle("on",x.id==="s-"+s);if(location.hash!=="#"+s)try{window.history.replaceState(null,"","#"+s)}catch(e){};render();scrollTo(0,0)}
 window.addEventListener("error",e=>{try{status("Something went wrong: "+(e.message||e.error)+". Try Refresh; if it keeps happening, tell Claude this message.",false)}catch(_){}});
 window.addEventListener("unhandledrejection",e=>{try{status("Something went wrong: "+(e.reason?.message||e.reason)+". Try Refresh; if it keeps happening, tell Claude this message.",false)}catch(_){}});
-function status(msg,ok){const b=$("statusBar");b.textContent=msg;b.classList.remove("hide");b.classList.toggle("warn",!ok)}
+function status(msg,ok){const b=$("statusBar");b.innerHTML='<span class="st"></span>';b.firstChild.textContent=msg;b.classList.remove("hide");b.classList.toggle("warn",!ok)}
 
 function legRow(l,opts={}){
   const ev=l.ev,cls=ev>=0?"pos":"neg";const inj=l.market==="prop"?(l.playerOut||l.playerQ?[{player:l.player+(l.playerOut?" out":" Q")}]:[]):l.team?teamImpact(l.team).list.filter(s=>s.impact<=-.75):[];
@@ -974,6 +1000,25 @@ function renderRadar(){
   const F=Object.values(S.form).sort((a,b)=>b.hot-a.hot);
   $("formTable").innerHTML=F.length?`<thead><tr><th>Team</th><th class="r">Record</th><th class="r">Streak</th><th class="r">Pts/game diff</th><th class="r">Hot score</th></tr></thead><tbody>${F.map(f=>`<tr><td>${esc(f.team)}</td><td class="r">${esc(f.rec)}</td><td class="r">${esc(f.streak||"–")}</td><td class="r">${f.diffpg==null?"–":(f.diffpg>0?"+":"")+f.diffpg.toFixed(1)}</td><td class="r"><b>${f.hot}</b></td></tr>`).join("")}</tbody>`:`<tbody><tr><td class="mut">Standings load with live data.</td></tr></tbody>`;
 }
+function pricesFor(l){const ev=EVMAP.get(l.game);if(!ev)return[];const out=[];
+  for(const b of ev.bookmakers){if(DFS.has(b.key))continue;const m=b.markets.find(x=>x.key===l.mkey);const o=m?.outcomes.find(x=>x.name===l.side&&(l.mkey==="h2h"||x.point===l.point));if(o)out.push({book:b.key,price:o.price,ref:REF_ONLY.has(b.key)})}
+  return out.sort((a,b)=>b.price-a.price)}
+function renderGames(){
+  const el=$("gamesList");if(!S.legs.length){el.innerHTML=`<div class="card empty">Load odds first.</div>`;return}
+  if(coolActive()){el.innerHTML=`<div class="banner warn">Cool-off is on. Picks are hidden.</div>`;return}
+  const q=norm($("g-q").value),mk=$("g-mk").value;
+  const games=S.games.filter(g=>!q||norm(g.home+" "+g.away).includes(q)).sort((a,b)=>new Date(a.time)-new Date(b.time));
+  $("gamesNote").textContent=`${games.length} games · ${S.books.length} books`;
+  el.innerHTML=games.map(g=>{const legs=S.legs.filter(l=>l.game===g.id&&l.market!=="prop"&&(mk==="all"||l.market===mk));const nProps=S.legs.filter(l=>l.game===g.id&&l.market==="prop").length;const w=legs[0]?.wx;const ev=EVMAP.get(g.id);
+    const order={h2h:0,spreads:1,totals:2};legs.sort((a,b)=>order[a.market]-order[b.market]||(a.market==="totals"?(a.side==="Over"?-1:1):a.team===g.away?-1:1));
+    return`<div class="card"><div class="row between"><h3>${esc(g.away)} <span class="mut">@</span> ${esc(g.home)}</h3>${g.live?'<span class="pill r">Live</span>':""}</div>
+    <div class="tiny mut" style="margin:2px 0 8px">${fmtTime(g.time)}${w?` · ${esc(w.indoor?"Indoors":wxText(w))}`:""}${ev?.links?.[S.book]?` · <a href="${esc(ev.links[S.book])}" target="_blank" rel="noopener">${esc(bookName(S.book))} game page</a>`:""}</div>
+    ${legs.map(l=>{const P=pricesFor(l);const top=P.find(x=>!x.ref)?.price;const tag=l.market==="h2h"?"ML":l.market==="spreads"?"Spread":"Total";
+      return`<div class="leg"><div><span class="tiny mut">${tag}</span> <b>${esc(l.market==="totals"?`${l.side} ${l.point}`:l.market==="spreads"?`${nick(l.team)} ${l.point>0?"+":""}${l.point}`:nick(l.team))}</b> <span class="mut small">fair ${pct(l.fair)}</span>${l.edge>.005?' <span class="pill v">Value</span>':""}</div>
+      <div class="row" style="flex-wrap:nowrap;gap:6px"><span class="odds">${amStr(l.price)}</span>${addBtn(l)}</div>
+      <div class="why">${P.map(x=>`<span class="bp${x.price===top&&!x.ref?" top":""}${x.book===S.book?" me":""}">${esc(bookName(x.book))} ${amStr(x.price)}</span>`).join("")}</div></div>`}).join("")||'<p class="mut small">No game lines at this book.</p>'}
+    ${nProps?`<div class="row" style="margin-top:8px"><button class="sm" data-gprops="${esc(nick(g.home))}">${nProps} player props</button></div>`:""}</div>`}).join("")||`<div class="card empty">No games match.</div>`;
+}
 function renderAlerts(){
   const c=alertCfg();$("a-upset").checked=c.upset;$("a-upsetT").value=c.upsetT;$("a-inj").checked=c.inj;$("a-watch").value=c.watch;$("a-move").checked=c.move;$("a-moveT").value=c.moveT;$("a-leg").checked=c.leg;$("a-live").checked=c.live;
   $("notifyState").textContent=!("Notification" in window)?"Not supported in this browser.":Notification.permission==="granted"?"Notifications are on.":Notification.permission==="denied"?"Blocked in browser settings.":"";
@@ -986,9 +1031,9 @@ function renderBets(){
   $("betList").innerHTML=B.map(b=>`<div class="card"><div class="row between"><h3>${b.legs.length}-leg · ${dec2am(b.D)}${b.book?` · ${esc(bookName(b.book))}`:""}</h3><span class="pill ${b.result==="won"?"v":b.result==="lost"?"r":b.result==="push"?"":"c"}">${b.result}</span></div><div class="small mut">${new Date(b.t).toLocaleDateString()} · $${(+b.stake).toFixed(2)} stake · hit chance ${pct(b.P)} · EV ${sgnPct(b.ev)}</div>${b.legs.map(l=>`<div class="leg"><div>${esc(l.label)}</div><div class="odds">${amStr(l.price)}</div></div>`).join("")}<div class="row">${["won","lost","push","pending"].map(r=>`<button class="sm" data-res="${r}" data-bid="${b.id}">${r[0].toUpperCase()+r.slice(1)}</button>`).join("")}<button class="sm" data-del="${b.id}">Delete</button></div></div>`).join("")||`<div class="card empty">Save a parlay from its detail view to track it here.</div>`;
 }
 function render(){
-  const b=$("modeBadge");b.className="badge "+(S.mode||"");b.textContent=S.mode==="live"?`Live · ${S.updated?new Date(S.updated).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):""}`:S.mode==="sample"?"Sample data":"No data";
+  const b=$("modeBadge");b.className="badge "+(S.mode||"");b.innerHTML=S.mode==="live"?`Live<span class="bt"> · ${S.updated?new Date(S.updated).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):""}</span>`:S.mode==="sample"?"Sample":"No data";
   renderSlipFab();
-  ({home:renderHome,builder:renderBuilder,props:renderProps,radar:renderRadar,intel:renderIntel,alerts:renderAlerts,bets:renderBets})[UI.screen]();
+  ({home:renderHome,builder:renderBuilder,props:renderProps,games:renderGames,radar:renderRadar,intel:renderIntel,alerts:renderAlerts,bets:renderBets})[UI.screen]();
 }
 
 /* ---- bet slip helpers ---- */
@@ -1049,8 +1094,14 @@ function swapLeg(id){
 
 /* ================= wiring ================= */
 $("sport").innerHTML=SPORTS.map(s=>`<option value="${s.key}">${s.name}</option>`).join("");$("sport").value=S.sport;
+const SHORT={americanfootball_ncaaf:"CFB",basketball_ncaab:"CBB"};
+function renderChips(){$("sportChips").innerHTML=SPORTS.map(x=>`<button data-sport="${x.key}" aria-pressed="${x.key===S.sport}" title="${esc(x.name)}">${esc(SHORT[x.key]||x.name)}</button>`).join("")}
+renderChips();
+$("sportChips").onclick=e=>{const b=e.target.closest("[data-sport]");if(!b||b.dataset.sport===S.sport)return;$("sport").value=b.dataset.sport;$("sport").dispatchEvent(new Event("change"))};
+$("statusBar").onclick=()=>$("statusBar").classList.toggle("open");
+new ResizeObserver(()=>document.documentElement.style.setProperty("--hh",document.querySelector("header.top").offsetHeight+"px")).observe(document.querySelector("header.top"));
 fillBookSelect();
-$("sport").onchange=()=>{S.sport=$("sport").value;store.set("sport",S.sport);if(store.get("sgoKey")||store.get("key")){loadCache()||loadLive(true)}else{S.legs=[];S.events=[];S.signals=[];S.mode=null;status(S.sport==="americanfootball_nfl"?"Pick sample data or add a free odds key.":"Sample data covers the NFL only. Add a free odds key in Settings for this sport.");render()}};
+$("sport").onchange=()=>{S.sport=$("sport").value;renderChips();store.set("sport",S.sport);if(store.get("sgoKey")||store.get("key")){loadCache()||loadLive(true)}else{S.legs=[];S.events=[];S.signals=[];S.mode=null;status(S.sport==="americanfootball_nfl"?"Pick sample data or add a free odds key.":"Sample data covers the NFL only. Add a free odds key in Settings for this sport.");render()}};
 $("book").onchange=()=>{S.book=$("book").value;store.set("book",S.book);if(S.events.length){compute();render();toast(`Building parlays for ${bookName(S.book)}`)}};
 $("refresh").onclick=()=>S.mode==="sample"&&!store.get("sgoKey")&&!store.get("key")?loadSample():loadLive();
 $("tiers").innerHTML=Object.entries(TIERS).map(([k,t])=>`<button data-t="${k}">${t.name}</button>`).join("");
@@ -1067,11 +1118,15 @@ $("savePreset").onclick=()=>{const n=$("presetName").value.trim();if(!n){toast("
 $("presets").onchange=e=>{const P=store.get("presets",{})[e.target.value];if(!P)return;setFilterState(P.f);store.set("filters",P.f);UI.tier=P.tier;UI.legs=P.legs;if(P.book&&P.book!==S.book){S.book=P.book;store.set("book",S.book);if(S.events.length)compute()}render();toast(`Loaded “${e.target.value}”`)};
 for(const id of ["i-team","i-impact","i-ver","i-cat"])$(id).addEventListener("input",renderIntel);
 for(const id of ["p-q","p-stat","p-sort"])$(id).addEventListener("input",renderProps);
+for(const id of ["g-q","g-mk"])$(id).addEventListener("input",renderGames);
 const saveAlerts=()=>{store.set("alerts",{upset:$("a-upset").checked,upsetT:+$("a-upsetT").value,inj:$("a-inj").checked,watch:$("a-watch").value,move:$("a-move").checked,moveT:+$("a-moveT").value,leg:$("a-leg").checked,live:$("a-live").checked});checkAlerts();renderAlerts()};
 for(const id of ["a-upset","a-upsetT","a-inj","a-watch","a-move","a-moveT","a-leg","a-live"])$(id).addEventListener("change",saveAlerts);
 $("a-notify").onclick=async()=>{if(!("Notification" in window))return;try{await Notification.requestPermission()}catch(e){}renderAlerts()};
 $("clearAlerts").onclick=()=>{store.set("alertLog",[]);renderAlerts()};
-document.querySelector("nav.tabs").onclick=e=>{const b=e.target.closest("button");if(b)go(b.dataset.s)};
+const sheet=$("moreSheet");const closeSheet=()=>{sheet.classList.add("hide");document.querySelector("[data-more]").setAttribute("aria-expanded","false")};
+document.querySelector("nav.tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.hasAttribute("data-more")){const open=sheet.classList.toggle("hide");b.setAttribute("aria-expanded",String(!open));return}go(b.dataset.s)};
+sheet.onclick=e=>{const b=e.target.closest("button");if(!b)return;closeSheet();if(b.hasAttribute("data-sheet-settings"))openSettings();else go(b.dataset.s)};
+document.addEventListener("click",e=>{if(!sheet.classList.contains("hide")&&!e.target.closest("#moreSheet,[data-more]"))closeSheet()},true);
 document.addEventListener("click",e=>{
   const t=e.target;
   const sl=t.closest("[data-slip]");if(sl){toggleSlip(sl.dataset.slip);return}
@@ -1080,6 +1135,7 @@ document.addEventListener("click",e=>{
   const sw=t.closest("[data-swap]");if(sw){swapLeg(sw.dataset.swap);return}
   const tr=t.closest("[data-tier]");if(tr){UI.tier=tr.dataset.tier;UI.legs=TIERS[UI.tier].legs[0];go("builder");return}
   const g=t.closest("[data-go]");if(g){go(g.dataset.go);return}
+  const gp=t.closest("[data-gprops]");if(gp){$("p-q").value=gp.dataset.gprops;go("props");return}
   const a=t.closest("[data-act]");if(a){a.dataset.act==="sample"?loadSample():openSettings();return}
   const cl=t.closest("[data-close]");if(cl){cl.closest("dialog").close();return}
   const rs=t.closest("[data-res]");if(rs){const B=store.get("bets",[]);const b=B.find(x=>x.id===rs.dataset.bid);if(b){b.result=rs.dataset.res;store.set("bets",B);renderBets()}return}
