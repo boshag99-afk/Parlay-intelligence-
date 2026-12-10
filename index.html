@@ -249,6 +249,7 @@ a.btn.sm{min-height:36px;padding:4px 10px;font-size:14px}a.btn.acc{background:va
   <p class="mut small">Free keys: <a href="https://sportsgameodds.com/pricing" target="_blank" rel="noopener">sportsgameodds.com</a> (2,500 games a month, props included, 10-minute updates) and <a href="https://the-odds-api.com/#get-access" target="_blank" rel="noopener">the-odds-api.com</a> (500 credits a month). One NFL refresh uses about 16 SportsGameOdds games and 3–6 Odds API credits, so the free plans cover about 3–5 refreshes a day. Only Refresh, auto-refresh and the first load of a sport use requests; filters, tiers, book changes, screens and reopening the app reuse the saved odds. Auto-refresh only runs while the app is open on screen, and even hourly can use up the free month in a few long sessions. Keys stay in this browser only.</p>
   <p class="small" id="usage"></p>
   <div class="row"><button class="pri" id="k-live">Save and load live odds</button><button id="k-sample">Use sample data</button></div>
+  <p><button class="sm" id="k-news">What's new</button></p>
   <details class="drawer" style="margin-top:16px"><summary>Data check (why a sport or book might be missing)</summary><div id="diag" class="small" style="padding-bottom:12px"></div></details>
   <h3 style="margin-top:22px">Responsible gaming</h3>
   <div class="fgrid" style="margin-top:8px">
@@ -258,6 +259,8 @@ a.btn.sm{min-height:36px;padding:4px 10px;font-size:14px}a.btn.acc{background:va
   </div>
   <p class="mut small" id="coolState"></p>
 </div></dialog>
+
+<dialog id="whatsnew"><div class="dh"><h3 style="flex:1">What's new</h3><button class="sm" data-close>Close</button></div><div class="db" id="wnBody"></div></dialog>
 
 <dialog id="gate"><div class="dh"><h3>Before you start</h3></div><div class="db">
   <p>Parlay Intelligence is an analysis tool for adults where sports betting is legal. It does not place bets.</p>
@@ -1184,11 +1187,25 @@ $("detail").addEventListener("close",()=>{if(UI.screen!=="bets")render()});
 $("slipFab").onclick=openSlip;
 addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(NAV.some(n=>n[0]===h)&&h!==UI.screen)go(h)});
 
+/* what's new: shown once after each update */
+const APP_VER="2026-12-10";
+const NEWS=[["NHL is here","Pick NHL in the sport chips. Same parlays, props and Underdog Radar as the other sports."],
+ ["My Slip","Tap + on any leg, prop or game line to build your own parlay. The yellow My Slip button grades it live: true hit chance, payout, edge and correlation warnings."],
+ ["One-tap bet slip","When the odds feed has a direct link for your book, each leg gets an Add button that opens the book with that bet on your slip."],
+ ["Last-10 hit rates","Props show how often the player cleared that exact line in his last 10 games, from ESPN game logs. Sort by it on the Props screen."],
+ ["Games board","A new Games screen lines up every book's price for each moneyline, spread and total, with the best price highlighted."],
+ ["Auto-graded bets","Saved parlays now grade themselves from ESPN final scores and box scores when you open My Bets."],
+ ["Weather","Outdoor football games get a kickoff forecast. Strong wind or snow nudges totals and passing props, and the reason shows on the leg."],
+ ["Usage and data check","The status bar shows SportsGameOdds' own count of your free games. Settings has a Data check that explains a missing sport or book."],
+ ["Phone layout","A slimmer header with sport chips, and a More menu for Underdogs, Intel, Alerts and Settings. The app also opens offline once installed."]];
+function showNews(){$("wnBody").innerHTML=`<p class="mut small">Updated ${new Date(APP_VER+"T12:00:00").toLocaleDateString([], {month:"long",day:"numeric"})}.</p>`+NEWS.map(([h,t])=>`<div class="leg"><div><b>${esc(h)}</b><div class="small mut">${esc(t)}</div></div></div>`).join("");$("whatsnew").showModal();store.set("seenVer",APP_VER)}
+
 /* settings */
 function openSettings(msg){$("k-key").value=store.get("key","");$("k-sgo").value=store.get("sgoKey","");$("k-pin").checked=store.get("pin",true);$("k-auto").value=store.get("auto",0);$("k-rumor").checked=store.get("rumor",false);$("k-theme").value=store.get("theme","dark");$("k-budget").value=store.get("budget","");$("k-session").value=store.get("session",0);$("k-cool").value="0";
   const u=usage();$("usage").textContent=sgoUsageText()+(u.oa!=null?` The Odds API: ${u.oa} credits left.`:"");renderDiag();
   $("coolState").textContent=coolActive()?`Cool-off active until ${fmtTime(store.get("coolUntil"))}. It can't be turned off early.`:"";if(msg)toast(msg);$("settings").showModal()}
 $("openSettings").onclick=()=>openSettings();
+$("k-news").onclick=()=>{$("settings").close();showNews()};
 function renderDiag(){const D=DIAG,el=$("diag");if(!el)return;const bl=o=>Object.entries(o||{}).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${esc(bookName(k))} ${n}`).join(", ")||"none";
   const row=(name,d)=>!d?`<p><b>${name}:</b> not used yet.</p>`:d.error?`<p><b>${name}</b> (${ago(d.t)}): <span class="neg">${esc(d.error)}</span></p>`:`<p><b>${name}</b> (${ago(d.t)}, ${esc(d.league||d.sport||"")}): ${d.raw!=null?`${d.raw} games returned, `:""}${d.parsed} usable${d.props!=null?`, ${d.props} prop markets`:""}. Games per book: ${bl(d.books)}.${d.notice?` <span class="warn">Notice: ${esc(d.notice)}</span>`:""}</p>`;
   const L=D.last;el.innerHTML=row("SportsGameOdds",D.sgo)+row("The Odds API",D.oa)+(L?`<p><b>Last refresh</b> (${ago(L.t)}): ${L.events} games for ${esc(SPORTS.find(x=>x.key===L.sport)?.name||L.sport)}, ${L.atBook} of them priced at ${esc(bookName(L.book))}, ${L.legs} legs.${L.backup?" Used the ESPN backup (DraftKings main lines only).":""}</p>`:"")+
@@ -1211,8 +1228,9 @@ $("g-ok").onclick=()=>{const age=$("g-age").checked,st=$("g-state").value;
   if(!st){$("g-msg").textContent="Choose the state you're in.";return}
   if(st==="Another state"){$("g-msg").textContent="Online sports betting isn't legal where you are, so picks are unavailable. If you're travelling, come back when you're in a legal state.";return}
   store.set("gate",{ok:true,state:st,t:Date.now()});$("gate").close();start()};
-function start(){setAuto();const h=location.hash.slice(1);go(NAV.some(n=>n[0]===h)?h:"home");if(store.get("sgoKey")||store.get("key")){loadCache()||loadLive(true)}}
+function start(){if(store.get("seenVer")!==APP_VER)setTimeout(showNews,400);setAuto();const h=location.hash.slice(1);go(NAV.some(n=>n[0]===h)?h:"home");if(store.get("sgoKey")||store.get("key")){loadCache()||loadLive(true)}}
 gate();
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 </script>
 </body>
