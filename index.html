@@ -38,7 +38,7 @@ nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;display:grid;grid-temp
 nav.tabs button{border:0;border-radius:0;background:none;color:var(--mut);font-size:11px;display:grid;justify-items:center;gap:2px;padding:6px 2px;min-height:56px}
 nav.tabs button svg{width:22px;height:22px}
 nav.tabs button[aria-current=page]{color:var(--acc)}
-main{padding:16px 16px 96px;max-width:1180px;width:100%;margin:0 auto}
+main{padding:16px 16px 150px;max-width:1180px;width:100%;margin:0 auto}
 @media(min-width:900px){.app{grid-template-columns:200px minmax(0,1fr);grid-template-rows:auto 1fr}header.top{grid-column:1/-1;grid-row:1}nav.tabs{position:sticky;top:65px;grid-row:2;grid-column:1;height:calc(100dvh - 65px);grid-template-columns:1fr;align-content:start;border-top:0;border-right:1px solid var(--line);padding-top:12px}nav.tabs button{grid-template-columns:28px 1fr;justify-items:start;font-size:16px;padding:10px 18px}main{grid-row:2;grid-column:2;padding-bottom:40px}}
 .screen{display:none}.screen.on{display:block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
@@ -86,6 +86,11 @@ dialog .db{padding:16px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:80px;background:var(--card2);border:1px solid var(--acc);border-radius:12px;padding:10px 16px;z-index:20;max-width:92vw}
 footer.rg{font-size:13px;color:var(--mut);border-top:1px solid var(--line);margin-top:28px;padding-top:14px}
 .hide{display:none!important}
+button.add{min-height:36px;min-width:36px;padding:0;border-radius:99px;font-size:20px;line-height:1;font-weight:600;color:var(--acc);border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+button.add[aria-pressed=true]{background:var(--acc);color:#111;border-color:var(--acc);font-size:16px}
+.fab{position:fixed;right:14px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:7;display:grid;justify-items:start;gap:0;background:var(--acc);color:#111;border:0;border-radius:16px;padding:8px 16px;box-shadow:0 8px 24px rgb(0 0 0/.45);font-size:14px;line-height:1.25;text-align:left}
+.fab b{font-family:"Barlow Condensed",system-ui,sans-serif;font-size:18px}
+@media(min-width:900px){.fab{bottom:24px;right:24px}}
 a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--ink);text-decoration:none;font-weight:600;white-space:nowrap}
 a.btn.sm{min-height:36px;padding:4px 10px;font-size:14px}a.btn.acc{background:var(--acc);color:#111;border-color:var(--acc)}
 .feed li{list-style:none;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -147,9 +152,9 @@ a.btn.sm{min-height:36px;padding:4px 10px;font-size:14px}a.btn.acc{background:va
     <div class="row" style="margin-bottom:10px">
       <input id="p-q" placeholder="Search player or team" style="flex:1 1 200px">
       <select id="p-stat" aria-label="Prop type"><option value="">All props</option></select>
-      <select id="p-sort" aria-label="Sort"><option value="ev">Best value first</option><option value="p">Most likely first</option><option value="edge">Biggest edge first</option></select>
+      <select id="p-sort" aria-label="Sort"><option value="ev">Best value first</option><option value="p">Most likely first</option><option value="edge">Biggest edge first</option><option value="form">Best last-10 hit rate</option></select>
     </div>
-    <p class="mut small">Every prop your book offers, priced against the other books' no-vig consensus. "Best elsewhere" shows where the same line pays more.</p>
+    <p class="mut small">Every prop your book offers, priced against the other books' no-vig consensus. "Best elsewhere" shows where the same line pays more. "Last 10" is how often the player cleared this exact line in his last 10 games (ESPN game logs); books know this too, so treat it as a sanity check, not an edge. Tap + to add a prop to My Slip.</p>
     <div class="card scroll"><table class="stack" id="propTable"></table></div>
   </section>
 
@@ -207,6 +212,7 @@ a.btn.sm{min-height:36px;padding:4px 10px;font-size:14px}a.btn.acc{background:va
 </main>
 </div>
 
+<button id="slipFab" class="fab hide" aria-label="Open My Slip"></button>
 <dialog id="detail"><div class="dh"><h3 class="grow" id="dTitle" style="flex:1">Parlay</h3><button class="sm" data-close>Close</button></div><div class="db" id="dBody"></div></dialog>
 
 <dialog id="settings"><div class="dh"><h3 style="flex:1">Settings</h3><button class="sm" data-close>Close</button></div><div class="db">
@@ -838,7 +844,7 @@ function status(msg,ok){const b=$("statusBar");b.textContent=msg;b.classList.rem
 
 function legRow(l,opts={}){
   const ev=l.ev,cls=ev>=0?"pos":"neg";const inj=l.market==="prop"?(l.playerOut||l.playerQ?[{player:l.player+(l.playerOut?" out":" Q")}]:[]):l.team?teamImpact(l.team).list.filter(s=>s.impact<=-.75):[];
-  return`<div class="leg"><div><b>${esc(l.label)}</b> ${l.market==="prop"?'<span class="pill i">Prop</span>':""}${l.live?'<span class="pill r">Live</span>':""}${l.edge>.005?'<span class="pill v">Value</span>':""}${inj.length?`<span class="pill r">${esc(inj[0].player||inj[0].cat)}</span>`:""}</div><div class="odds">${amStr(l.price)}</div>
+  return`<div class="leg"><div><b>${esc(l.label)}</b> ${l.market==="prop"?'<span class="pill i">Prop</span>':""}${l.live?'<span class="pill r">Live</span>':""}${l.edge>.005?'<span class="pill v">Value</span>':""}${inj.length?`<span class="pill r">${esc(inj[0].player||inj[0].cat)}</span>`:""}${l.wx&&!l.wx.indoor&&wxShift(l)?`<span class="pill c">Wind ${l.wx.wind}</span>`:""}${formChip(l)}</div><div class="row" style="flex-wrap:nowrap;gap:6px"><span class="odds">${amStr(l.price)}</span>${addBtn(l)}</div>
   <div class="why">${opts.matchup!==false?esc(l.matchup)+" · ":""}model ${pct(l.model)} · <span class="${cls}">EV ${sgnPct(ev)}</span> · ${esc(l.why)}</div></div>`;
 }
 function ticket(p,i){
@@ -851,6 +857,57 @@ function ticket(p,i){
   ${p.notes.length?`<p class="small warn" style="margin:8px 0 0">Correlation: ${esc([...new Set(p.notes)].join("; "))}</p>`:""}
   ${p.inTier===false?`<p class="small mut" style="margin:6px 0 0">Hit chance is outside the ${esc(TIERS[UI.tier].name)} target range.</p>`:""}</article>`;
 }
+/* ---- recent form for player props: ESPN game logs (free, no key), cached on this device ----
+   Shown next to each prop as "L10 7/10": how often the player cleared this exact line in his last 10 games.
+   It is context, not part of the model: the books already know these numbers. */
+const ESPN_LG={"football/nfl":"nfl","basketball/nba":"nba","football/college-football":"college-football","basketball/mens-college-basketball":"mens-college-basketball","hockey/nhl":"nhl"};
+const sum=(...f)=>g=>{let t=0;for(const x of f){const v=g(x);if(v==null)return null;t+=v}return t};
+const STAT_ESPN={passing_yards:sum("passingYards"),passing_touchdowns:sum("passingTouchdowns"),passing_completions:sum("completions"),passing_attempts:sum("passingAttempts"),passing_interceptions:sum("interceptions"),
+  rushing_yards:sum("rushingYards"),rushing_attempts:sum("rushingAttempts"),receiving_yards:sum("receivingYards"),receiving_receptions:sum("receptions"),rushing_touchdowns:sum("rushingTouchdowns"),receiving_touchdowns:sum("receivingTouchdowns"),
+  touchdowns:g=>{const a=g("rushingTouchdowns"),b=g("receivingTouchdowns");return a==null&&b==null?null:(a||0)+(b||0)},longestReception:sum("longReception"),
+  points:g=>g("points"),rebounds:sum("totalRebounds"),assists:sum("assists"),steals:sum("steals"),blocks:sum("blocks"),turnovers:sum("turnovers"),threePointersMade:sum("threePointFieldGoalsMade"),
+  "points+rebounds+assists":sum("points","totalRebounds","assists"),"points+rebounds":sum("points","totalRebounds"),"points+assists":sum("points","assists"),"rebounds+assists":sum("totalRebounds","assists"),
+  goals:sum("goals"),shots_onGoal:sum("shotsTotal"),shots:sum("shotsTotal"),powerPlay_points:sum("powerPlayGoals","powerPlayAssists")};
+const FORM=new Map();let formBusy=false;
+const formKey=l=>l.player+"|"+l.stat;
+async function athleteId(name,lg){const k="aid_"+lg+"_"+norm(name);const c=store.get(k);if(c!==null)return c;
+  const {j}=await getJSON(`https://site.web.api.espn.com/apis/common/v3/search?query=${encodeURIComponent(name)}&limit=10&type=player`);
+  const it=(j.items||[]).filter(x=>x.type==="player"&&(x.league===lg||x.defaultLeagueSlug===lg));const hit=it.find(x=>norm(x.displayName)===norm(name))||it[0];
+  const id=hit?.id||"";store.set(k,id);return id}
+async function gameLog(id){const k="gl_"+sp().espn+"_"+id;const c=store.get(k);if(c&&Date.now()-c.t<6*36e5)return c;
+  const {j}=await getJSON(`https://site.web.api.espn.com/apis/common/v3/sports/${sp().espn}/athletes/${id}/gamelog`);
+  const seen=new Set(),rows=[];for(const st of j.seasonTypes||[]){if(/pre/i.test(st.displayName||""))continue;for(const c of st.categories||[])for(const e of c.events||[]){if(seen.has(e.eventId)||!Array.isArray(e.stats))continue;seen.add(e.eventId);rows.push({d:j.events?.[e.eventId]?.gameDate||"",s:e.stats})}}
+  rows.sort((a,b)=>b.d.localeCompare(a.d));const out={t:Date.now(),names:j.names||[],rows:rows.slice(0,20)};try{store.set(k,out)}catch(e){}return out}
+function formFor(l){const f=FORM.get(formKey(l));if(!f||!f.vals)return null;const v=f.vals.slice(0,10);if(!v.length)return null;
+  const up=isUp(l);const line=l.yn?.5:+l.point;const hits=v.filter(x=>up?x>line:x<line).length;const h5=v.slice(0,5).filter(x=>up?x>line:x<line).length;
+  return{n:v.length,hits,h5,n5:Math.min(5,v.length),avg:v.reduce((a,b)=>a+b,0)/v.length,vals:v}}
+function formChip(l){if(l.market!=="prop")return"";const f=formFor(l);if(!f)return FORM.get(formKey(l))?.none?"":"";const r=f.hits/f.n;
+  return`<span class="pill ${r>=.7?"v":r<=.3?"r":""}" title="Cleared this line in ${f.hits} of the last ${f.n} games (last 5: ${f.h5}/${f.n5}). Average ${f.avg.toFixed(1)}.">L${f.n} ${f.hits}/${f.n}</span>`}
+async function loadForms(legs,max=24){
+  const lg=ESPN_LG[sp().espn];if(!lg||S.mode!=="live")return 0;
+  const todo=[...new Map(legs.filter(l=>l.market==="prop"&&STAT_ESPN[l.stat]&&!FORM.has(formKey(l))).map(l=>[formKey(l),l])).values()].slice(0,max);
+  if(!todo.length)return 0;let done=0;
+  const work=async l=>{const k=formKey(l);FORM.set(k,{loading:true});try{const id=await athleteId(l.player,lg);if(!id){FORM.set(k,{none:true});return}
+    const g=await gameLog(id);const ix=n=>g.names.findIndex(x=>x===n||x.startsWith(n+"-"));
+    const vals=g.rows.map(r=>STAT_ESPN[l.stat](n=>{const i=ix(n);if(i<0)return null;const v=parseFloat(String(r.s[i]).split("-")[0]);return Number.isFinite(v)?v:null})).filter(v=>v!=null);
+    FORM.set(k,{vals});done++}catch(e){FORM.set(k,{none:true})}};
+  const q=[...todo];await Promise.all([0,1,2,3].map(async()=>{while(q.length)await work(q.shift())}));
+  return done}
+
+/* ---- My Slip: any leg can be added to your own parlay and analysed the same way ---- */
+const slipIds=()=>store.get("slip",[]);
+const inSlip=id=>slipIds().includes(id);
+function addBtn(l){const on=inSlip(l.id);return`<button class="add" data-slip="${esc(l.id)}" aria-pressed="${on}" aria-label="${on?"Remove from":"Add to"} My Slip: ${esc(l.label)}" title="${on?"Remove from":"Add to"} My Slip">${on?"✓":"+"}</button>`}
+function slipLegs(){const ids=slipIds();return ids.map(id=>S.legs.find(l=>l.id===id)).filter(Boolean)}
+function toggleSlip(id){let ids=slipIds();const l=S.legs.find(x=>x.id===id);
+  if(ids.includes(id)){ids=ids.filter(x=>x!==id);toast("Removed from My Slip")}
+  else{if(!l)return;const cur=slipLegs();const clash=cur.find(x=>corr(x,l).block);if(clash){toast(`Can't combine with ${clash.label}: ${corr(clash,l).note}.`);return}
+    if(ids.length>=16){toast("My Slip holds up to 16 legs.");return}ids.push(id);toast(`Added to My Slip (${ids.length} leg${ids.length>1?"s":""})`)}
+  store.set("slip",ids);for(const b of document.querySelectorAll(`[data-slip="${CSS.escape(id)}"]`)){const on=ids.includes(id);b.setAttribute("aria-pressed",on);b.textContent=on?"✓":"+"}renderSlipFab();
+  if($("detail").open&&CUR?.custom)openSlip()}
+function renderSlipFab(){const f=$("slipFab");const L=slipLegs();if(!L.length||coolActive()){f.classList.add("hide");return}const p=finish(L);
+  f.innerHTML=`<b>My Slip</b><span>${L.length} leg${L.length>1?"s":""} · ${dec2am(p.D)} · ${pct(p.P)}</span>`;f.classList.remove("hide")}
+function openSlip(){const L=slipLegs();if(!L.length){$("detail").close();toast("My Slip is empty. Tap + on any leg to add it.");return}const p=finish(L);p.custom=true;remember([p]);openDetail(p)}
 let PCACHE=new Map();
 function remember(list){for(const p of list)PCACHE.set(p.id,p);return list}
 function noData(el){el.innerHTML=`<div class="card"><h2>Today at a glance</h2><p>Load live odds with a free key, or explore with this week's NFL slate in sample mode.</p><div class="row"><button class="pri" data-act="sample">Try sample data</button><button data-act="settings">Add my free odds key</button></div></div>`}
@@ -894,9 +951,11 @@ function renderProps(){
   const T=$("propTable");const all=S.legs.filter(l=>l.market==="prop");
   if(!all.length){T.innerHTML=`<tbody><tr><td class="mut">${S.legs.length?`No player props at ${esc(bookName(S.book))} in this data. Props come from SportsGameOdds: add its free key in Settings.`:"Load odds first."}</td></tr></tbody>`;$("propNote").textContent="";return}
   const q=norm($("p-q").value),g=$("p-stat").value,so=$("p-sort").value;
-  const L=all.filter(l=>(!q||norm(l.player+" "+l.matchup).includes(q))&&(!g||statGroup(l.stat)===g)).sort(so==="p"?(a,b)=>b.model-a.model:so==="edge"?(a,b)=>b.edge-a.edge:(a,b)=>b.ev-a.ev).slice(0,300);
+  const fr=l=>{const f=formFor(l);return f?f.hits/f.n+f.n/1000:-1};
+  const L=all.filter(l=>(!q||norm(l.player+" "+l.matchup).includes(q))&&(!g||statGroup(l.stat)===g)).sort(so==="p"?(a,b)=>b.model-a.model:so==="edge"?(a,b)=>b.edge-a.edge:so==="form"?(a,b)=>fr(b)-fr(a)||b.ev-a.ev:(a,b)=>b.ev-a.ev).slice(0,300);
+  if(!formBusy&&S.mode==="live"){formBusy=true;loadForms(L.slice(0,30)).then(n=>{formBusy=false;if(n&&UI.screen==="props")renderProps()},()=>{formBusy=false})}
   $("propNote").textContent=`${all.length} props at ${bookName(S.book)}`;
-  T.innerHTML=`<thead><tr><th>Prop</th><th>Game</th><th class="r">${esc(bookName(S.book))}</th><th class="r">Fair</th><th class="r">Model</th><th class="r">EV</th><th>Best elsewhere</th><th>Notes</th></tr></thead><tbody>${L.map(l=>`<tr><td><b>${esc(l.label)}</b></td><td>${esc(nick(l.away))} @ ${esc(nick(l.home))}</td><td class="r">${amStr(l.price)}</td><td class="r">${pct(l.fair)}</td><td class="r">${pct(l.model)}</td><td class="r ${l.ev>=0?"pos":"neg"}">${sgnPct(l.ev)}</td><td>${l.best?`${amStr(l.best.price)} ${esc(bookName(l.best.book))}`:"–"}</td><td>${l.playerOut?'<span class="pill r">Listed out</span>':l.playerQ?'<span class="pill c">Questionable</span>':""}${l.books?`<span class="tiny mut">${l.books} books</span>`:`<span class="tiny mut">${l.src==="consensus"?"consensus":"one book"}</span>`}</td></tr>`).join("")}</tbody>`;
+  T.innerHTML=`<thead><tr><th>Prop</th><th>Game</th><th class="r">${esc(bookName(S.book))}</th><th class="r">Fair</th><th class="r">Model</th><th class="r">EV</th><th>Last 10</th><th>Best elsewhere</th><th>Notes</th><th></th></tr></thead><tbody>${L.map(l=>{const f=formFor(l);return`<tr><td><b>${esc(l.label)}</b></td><td>${esc(nick(l.away))} @ ${esc(nick(l.home))}</td><td class="r">${amStr(l.price)}</td><td class="r">${pct(l.fair)}</td><td class="r">${pct(l.model)}</td><td class="r ${l.ev>=0?"pos":"neg"}">${sgnPct(l.ev)}</td><td>${f?`${formChip(l)}<span class="tiny mut">avg ${f.avg.toFixed(1)}</span>`:FORM.get(formKey(l))?.loading?'<span class="tiny mut">loading…</span>':"–"}</td><td>${l.best?`${amStr(l.best.price)} ${esc(bookName(l.best.book))}`:"–"}</td><td>${l.playerOut?'<span class="pill r">Listed out</span>':l.playerQ?'<span class="pill c">Questionable</span>':""}${l.books?`<span class="tiny mut">${l.books} books</span>`:`<span class="tiny mut">${l.src==="consensus"?"consensus":"one book"}</span>`}</td><td class="r">${addBtn(l)}</td></tr>`}).join("")}</tbody>`;
 }
 function signalItem(s){const c=s.impact>0?"pos":s.impact<=-1.5?"neg":s.impact<0?"warn":"mut";
   return`<li><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div class="imp ${c}">${s.impact>0?"+":""}${s.impact}</div><div><div><b>${esc(s.team)}</b>${s.player?" · "+esc(s.player):""} <span class="pill ${s.verified?"i":"c"}">${s.verified?"Verified":"Reported"}</span><span class="pill">${esc(s.cat)}</span></div><div class="small">${esc(s.summary)}</div><div class="tiny mut">${esc(s.src||"")} · ${ago(s.time)}${s.url&&/^https:/.test(s.url)?` · <a href="${esc(s.url)}" target="_blank" rel="noopener">source</a>`:""}</div></div></div></li>`}
@@ -928,6 +987,7 @@ function renderBets(){
 }
 function render(){
   const b=$("modeBadge");b.className="badge "+(S.mode||"");b.textContent=S.mode==="live"?`Live · ${S.updated?new Date(S.updated).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):""}`:S.mode==="sample"?"Sample data":"No data";
+  renderSlipFab();
   ({home:renderHome,builder:renderBuilder,props:renderProps,radar:renderRadar,intel:renderIntel,alerts:renderAlerts,bets:renderBets})[UI.screen]();
 }
 
@@ -947,7 +1007,7 @@ function copyText(t,msg){
 /* ---- parlay detail ---- */
 let CUR=null;
 function openDetail(p){
-  if(!p)return;CUR=p;$("dTitle").textContent=`${p.legs.length}-leg parlay · ${p.sgp&&p.corr>1?"≈":""}${dec2am(p.D)} at ${bookName(p.book)}`;
+  if(!p)return;CUR=p;$("dTitle").textContent=`${p.custom?"My Slip · ":""}${p.legs.length}-leg parlay · ${p.sgp&&p.corr>1?"≈":""}${dec2am(p.D)} at ${bookName(p.book)}`;
   const ins=p.legs.map(l=>{if(l.market==="prop")return playerSignals(l.player).slice(0,2);const list=[...teamImpact(l.team||l.home).list,...(l.opp?teamImpact(l.opp).list:l.market==="totals"?teamImpact(l.away).list:[])].filter(s=>s.impact);return list.slice(0,3)});
   const url=bookURL(p.book);
   $("dBody").innerHTML=`<div class="kpis"><div><span>True hit chance</span><b>${pct(p.P)}</b><small class="mut">${oneIn(p.P)}</small></div><div><span>Payout</span><b>${dec2am(p.D)}</b><small class="mut">$10 returns $${(p.D*10).toFixed(2)}</small></div><div><span>Expected value</span><b class="${p.ev>=0?"pos":"neg"}">${sgnPct(p.ev)}</b><small class="mut">per $1, long run</small></div><div><span>Confidence</span><b>${p.conf}/100</b></div></div>
@@ -957,7 +1017,8 @@ function openDetail(p){
   <div class="scroll"><table class="stack"><thead><tr><th>Leg</th><th class="r">${esc(bookName(p.book))}</th><th class="r">Fair</th><th class="r">Model</th><th class="r">Edge</th><th class="r">EV</th><th class="r">Conf.</th><th>Best elsewhere</th><th>Move</th></tr></thead><tbody>
   ${p.legs.map(l=>`<tr><td><b>${esc(l.label)}</b><div class="tiny mut">${esc(l.matchup)} · ${fmtTime(l.time)}</div></td><td class="r">${amStr(l.price)}</td><td class="r">${pct(l.fair)}</td><td class="r">${pct(l.model)}</td><td class="r ${l.edge>=0?"pos":"neg"}">${sgnPct(l.edge)}</td><td class="r ${l.ev>=0?"pos":"neg"}">${sgnPct(l.ev)}</td><td class="r">${l.conf}</td><td>${l.best&&l.best.price>l.price?`${amStr(l.best.price)} ${esc(bookName(l.best.book))}`:"–"}</td><td>${spark(l,70,20)}</td></tr>`).join("")}</tbody></table></div>
   <h3 style="margin-top:16px">Why each leg</h3>
-  ${p.legs.map((l,i)=>`<div class="leg"><div><b>${esc(l.label)}</b></div><div><button class="sm" data-swap="${esc(l.id)}">Swap leg</button></div><div class="why">${esc(l.why)}${ins[i].length?`<br>${ins[i].map(s=>`<span class="${s.impact<0?"neg":"pos"}">${esc(String(s.team).split(" ").pop())}: ${esc(s.player||s.cat)} ${s.impact>0?"+":""}${s.impact}${s.verified?"":" (reported)"}</span>`).join(" · ")}`:""}</div></div>`).join("")}
+  ${p.custom?`<div class="row" style="margin-top:12px"><button class="sm" id="d-clear">Clear My Slip</button><span class="mut small">Keep adding legs with + anywhere in the app. Grades update as you go.</span></div>`:`<div class="row" style="margin-top:12px"><button class="sm" id="d-toslip">Copy these legs to My Slip</button></div>`}
+  ${p.legs.map((l,i)=>`<div class="leg"><div><b>${esc(l.label)}</b></div><div class="row" style="flex-wrap:nowrap;gap:6px">${p.custom?`<button class="sm" data-slip="${esc(l.id)}">Remove</button>`:`<button class="sm" data-swap="${esc(l.id)}">Swap leg</button>`}</div><div class="why">${formChip(l)}${esc(l.why)}${ins[i].length?`<br>${ins[i].map(s=>`<span class="${s.impact<0?"neg":"pos"}">${esc(String(s.team).split(" ").pop())}: ${esc(s.player||s.cat)} ${s.impact>0?"+":""}${s.impact}${s.verified?"":" (reported)"}</span>`).join(" · ")}`:""}</div></div>`).join("")}
   <div class="card" style="margin-top:16px;border-color:var(--acc)">
    <div class="row between"><h3>Bet slip for ${esc(bookName(p.book))}</h3>${url?`<a href="${esc(url)}" target="_blank" rel="noopener" style="background:var(--acc);color:#111;padding:10px 14px;border-radius:10px;text-decoration:none;font-weight:600">Open ${esc(bookName(p.book))} ${esc(sp().name)}</a>`:""}</div>
    <p class="small mut" style="margin:6px 0 10px">${p.legs.some(l=>l.link)?`Tap <b>Add</b> on each leg: it opens ${esc(bookName(p.book))} with that bet on your slip, and the book keeps the slip as you add the rest. Legs without a direct link: tap <b>Copy name</b> and paste it into the book's search.`:`Sportsbooks don't accept pasted slips, so add the legs one at a time: tap <b>Copy name</b>, paste it into ${esc(bookName(p.book))}'s search, and tap the matching line.`} Check that each price still matches.</p>
@@ -968,12 +1029,15 @@ function openDetail(p){
   <div id="d-confirm" class="banner warn hide"></div>`;
   const slipText=()=>`Parlay for ${bookName(p.book)} · ${p.legs.length} legs · ${p.sgp&&p.corr>1?"about ":""}${dec2am(p.D)}\n`+p.legs.map((l,i)=>`${i+1}. ${slipLine(l)} (${amStr(l.price)}) | ${l.matchup}`).join("\n")+`\nHit chance ${pct(p.P)} (${oneIn(p.P)})`;
   $("d-copy").onclick=()=>copyText(slipText(),"Slip copied");
+  if($("d-clear"))$("d-clear").onclick=()=>{store.set("slip",[]);renderSlipFab();$("detail").close();toast("My Slip cleared")};
+  if($("d-toslip"))$("d-toslip").onclick=()=>{store.set("slip",p.legs.map(l=>l.id));renderSlipFab();openSlip()};
   if($("d-share"))$("d-share").onclick=()=>navigator.share({title:"Parlay",text:slipText()}).catch(()=>{});
   $("d-save").onclick=()=>{const stake=+$("d-stake").value||0;const bud=+store.get("budget",0);
     const save=()=>{const B=store.get("bets",[]);B.unshift({id:Date.now().toString(36),t:Date.now(),stake,P:p.P,D:p.D,ev:p.ev,book:p.book,result:"pending",legs:p.legs.map(l=>({id:l.id,label:l.label,price:l.price,ev:l.ev}))});store.set("bets",B);toast("Saved to My Bets");$("d-confirm").classList.add("hide")};
     if(bud&&weekStake()+stake>bud){const c=$("d-confirm");c.innerHTML=`This stake puts you over your $${bud} weekly budget ($${weekStake().toFixed(2)} so far). <button class="sm" id="d-over">Save anyway</button> <button class="sm" id="d-cancel">Cancel</button>`;c.classList.remove("hide");$("d-over").onclick=save;$("d-cancel").onclick=()=>c.classList.add("hide");return}
     save()};
   if(!$("detail").open)$("detail").showModal();
+  if(p.legs.some(l=>l.market==="prop"&&!FORM.has(formKey(l))))loadForms(p.legs).then(n=>{if(n&&$("detail").open&&CUR===p)openDetail(p)});
 }
 function swapLeg(id){
   if(!CUR)return;const F=filters();const keep=CUR.legs.filter(l=>l.id!==id);
@@ -1010,6 +1074,7 @@ $("clearAlerts").onclick=()=>{store.set("alertLog",[]);renderAlerts()};
 document.querySelector("nav.tabs").onclick=e=>{const b=e.target.closest("button");if(b)go(b.dataset.s)};
 document.addEventListener("click",e=>{
   const t=e.target;
+  const sl=t.closest("[data-slip]");if(sl){toggleSlip(sl.dataset.slip);return}
   const tk=t.closest(".ticket");if(tk&&!t.closest("button")){openDetail(PCACHE.get(tk.dataset.pid));return}
   const cn=t.closest("[data-copyname]");if(cn){copyText(cn.dataset.copyname,`Copied "${cn.dataset.copyname}"`);return}
   const sw=t.closest("[data-swap]");if(sw){swapLeg(sw.dataset.swap);return}
@@ -1022,6 +1087,7 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList?.contains("ticket"))openDetail(PCACHE.get(e.target.dataset.pid))});
 $("detail").addEventListener("close",()=>{if(UI.screen!=="bets")render()});
+$("slipFab").onclick=openSlip;
 addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(NAV.some(n=>n[0]===h)&&h!==UI.screen)go(h)});
 
 /* settings */
